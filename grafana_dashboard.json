@@ -7,7 +7,7 @@
     "backup"
   ],
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "editable": true,
   "refresh": "5m",
   "time": {
@@ -932,7 +932,7 @@
     {
       "id": 15,
       "type": "row",
-      "title": "Activité du jour",
+      "title": "Activité",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -1050,7 +1050,7 @@
     {
       "id": 17,
       "type": "stat",
-      "title": "Tâches du jour",
+      "title": "Tâches des 7 derniers jours",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1068,7 +1068,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "hycu_rcloud_tasks_today",
+          "expr": "hycu_rcloud_tasks_7d",
           "legendFormat": "{{result}}",
           "instant": true,
           "range": false
@@ -1133,25 +1133,6 @@
                 "value": "En échec"
               }
             ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "in_progress"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              },
-              {
-                "id": "displayName",
-                "value": "En cours"
-              }
-            ]
           }
         ]
       },
@@ -1169,7 +1150,7 @@
         "textMode": "value_and_name",
         "orientation": "auto"
       },
-      "description": "Compteurs fournis par R-Cloud : ils repartent de zéro chaque jour."
+      "description": "Total glissant sur 7 jours, calculé par R-Cloud."
     },
     {
       "id": 18,
@@ -1290,7 +1271,7 @@
     {
       "id": 19,
       "type": "timeseries",
-      "title": "Tâches du jour, dans le temps",
+      "title": "Tâches en cours",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1308,8 +1289,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "hycu_rcloud_tasks_today",
-          "legendFormat": "{{result}}",
+          "expr": "hycu_rcloud_tasks_in_progress",
+          "legendFormat": "in_progress",
           "instant": false,
           "range": true
         }
@@ -1329,63 +1310,6 @@
           "decimals": 0
         },
         "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "success"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              },
-              {
-                "id": "displayName",
-                "value": "Réussies"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "warning"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              },
-              {
-                "id": "displayName",
-                "value": "Avertissement"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "failed"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              },
-              {
-                "id": "displayName",
-                "value": "En échec"
-              }
-            ]
-          },
           {
             "matcher": {
               "id": "byName",
@@ -1420,7 +1344,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Nombre de tâches en cours d'exécution dans R-Cloud."
     },
     {
       "id": 20,

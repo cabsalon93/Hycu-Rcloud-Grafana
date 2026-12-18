@@ -4,8 +4,8 @@ hycu_rcloud_exporter.py - Exporter Prometheus pour HYCU R-Cloud.
 
 Interroge l'API R-Cloud d'un compte en tâche de fond et expose sur /metrics, au
 format texte Prometheus : la conformité des entités protégées (VM, buckets,
-SaaS) par protection set, les sauvegardes, tâches et événements du jour, et
-l'occupation des cibles de sauvegarde.
+SaaS) par protection set, les sauvegardes du jour, les tâches et événements
+des 7 derniers jours, et l'occupation des cibles de sauvegarde.
 Aucune dépendance : bibliothèque standard uniquement (Python 3.8+).
 
 La collecte tourne toutes les RCLOUD_INTERVAL secondes, indépendamment des
@@ -51,13 +51,8 @@ ENTITY_LISTS = {"vm": "vms", "bucket": "buckets", "saas": "saas"}
 # Couleur de conformité renvoyée par R-Cloud -> libellé exposé. Le reste (GREY, UNDEFINED, vide) = not_evaluated.
 COMPLIANCE = {"GREEN": "compliant", "YELLOW": "warning", "RED": "non_compliant"}
 COMPLIANCES = ("compliant", "warning", "non_compliant", "not_evaluated")
-# Statistiques du jour des tableaux de bord R-Cloud : nom -> {libellé exposé: champ de l'API}
-DAY_STATS = {
-    "backups": {"failed": "failedCount", "warning": "warningCount", "success": "successCount"},
-    "tasks": {"failed": "failedCount", "warning": "warningCount", "success": "successCount",
-              "in_progress": "inProgressCount"},
-    "events": {"failed": "failedCount", "warning": "warningCount", "success": "successCount"},
-}
+# Statistiques des tableaux de bord R-Cloud : libellé exposé -> champ de l'API (un tableau de 7 valeurs).
+RESULT_FIELDS = {"failed": "failedCount", "warning": "warningCount", "success": "successCount"}
 # shortcut: au plus 200 entités non conformes nommées (le compteur, lui, reste exact) pour borner
 # le nombre de séries Prometheus ; relever si un compte dépasse durablement ce nombre.
 MAX_NAMED = 200
@@ -279,12 +274,23 @@ def collect(get) -> list:
 
     # Les tableaux de bord sont des agrégats calculés par R-Cloud : s'il en manque un, on garde le reste.
     errors = 0
-    for name, fields in DAY_STATS.items():
+    for name in ("backups", "tasks", "events"):
         try:
             stats = rows(get(f"dashboards/{name}"))[0]
-            # Chaque champ est un tableau de 7 jours, l'indice 0 étant aujourd'hui.
-            families.append((f"hycu_rcloud_{name}_today", "gauge", f"{name.capitalize()} du jour, par résultat.",
-                             [({"result": label}, num(stats[field][0])) for label, field in fields.items()]))
+            week = {label: [num(v) for v in stats[field]] for label, field in RESULT_FIELDS.items()}
+            if name == "backups":
+                # Sauvegardes : 7 jours calendaires, l'indice 0 étant aujourd'hui (constaté : lui seul évolue).
+                families.append(("hycu_rcloud_backups_today", "gauge", "Sauvegardes du jour, par résultat.",
+                                 [({"result": label}, values[0]) for label, values in week.items()]))
+            else:
+                # Tâches et événements : les 7 tranches glissent en continu et la première se vide par
+                # à-coups, elle ne vaut donc pas « aujourd'hui ». Seule leur somme sur 7 jours est stable.
+                families.append((f"hycu_rcloud_{name}_7d", "gauge",
+                                 f"{name.capitalize()} des 7 derniers jours, par résultat.",
+                                 [({"result": label}, sum(values)) for label, values in week.items()]))
+            if name == "tasks":
+                families.append(("hycu_rcloud_tasks_in_progress", "gauge", "Tâches en cours d'exécution.",
+                                 [({}, sum(num(v) for v in stats.get("inProgressCount") or []))]))
         except (ApiError, LookupError, TypeError) as e:
             errors += 1
             log.warning("Tableau de bord %s ignoré : %s", name, e or type(e).__name__)

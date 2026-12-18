@@ -1,7 +1,7 @@
 # Exporter Prometheus pour HYCU R-Cloud
 
 Supervisez HYCU R-Cloud dans Prometheus et Grafana : conformité des entités
-protégées, sauvegardes et tâches du jour, espace des cibles de sauvegarde, et
+protégées, sauvegardes du jour, tâches en cours, espace des cibles de sauvegarde, et
 alertes quand quelque chose ne va pas.
 
 ```
@@ -95,8 +95,9 @@ Le port par défaut (9878) diffère de celui de l'exporter HYCU for Microsoft 36
 | `hycu_rcloud_entities_non_compliant_unnamed` | | Entités non conformes au-delà des 200 nommées |
 | `hycu_rcloud_entities_out_of_scope` | `protection_set`, `type`, `reason` | Entités non comptées dans la conformité |
 | `hycu_rcloud_backups_today` | `result` | Sauvegardes du jour |
-| `hycu_rcloud_tasks_today` | `result` | Tâches du jour |
-| `hycu_rcloud_events_today` | `result` | Événements du jour |
+| `hycu_rcloud_tasks_7d` | `result` | Tâches des 7 derniers jours |
+| `hycu_rcloud_tasks_in_progress` | | Tâches en cours d'exécution |
+| `hycu_rcloud_events_7d` | `result` | Événements des 7 derniers jours |
 | `hycu_rcloud_target_used_bytes` | `target` | Espace utilisé d'une cible de sauvegarde |
 | `hycu_rcloud_target_free_bytes` | `target` | Espace libre d'une cible de sauvegarde |
 | `hycu_rcloud_target_accessible` | `target` | 1 si R-Cloud accède à la cible, 0 sinon |
@@ -108,7 +109,7 @@ Le port par défaut (9878) diffère de celui de l'exporter HYCU for Microsoft 36
   `not_evaluated` (gris ou non renseigné).
 - `reason` : `excluded` (politique *exclude*), `deleted` (source supprimée,
   sauvegardes conservées), `no_policy` (découverte, sans politique).
-- `result` : `success`, `warning`, `failed`, et `in_progress` pour les tâches.
+- `result` : `success`, `warning`, `failed`.
 
 Comme dans la console R-Cloud, le taux de conformité ne porte que sur les entités
 protégées ou auxquelles une politique est affectée. Une entité avec une politique
@@ -133,6 +134,34 @@ Quand une collecte échoue, seules les quatre premières métriques sont exposé
 | `HycuRcloudTargetAlmostFull` | une cible a moins de 10 % d'espace libre |
 | `HycuRcloudTargetInaccessible` | R-Cloud n'accède plus à une cible de sauvegarde |
 
+## Tableau de bord Grafana
+
+`grafana_dashboard.json` s'importe par **Dashboards → New → Import**. Il est
+organisé en cinq sections repliables :
+
+| Section | Contenu |
+|---|---|
+| Vue d'ensemble | Six indicateurs : collecte, taux de conformité, entités non conformes, sauvegardes en échec du jour, cible la plus remplie, ancienneté de la dernière collecte |
+| Conformité | Taux par service, répartition et évolution des entités non conformes, liste filtrable de ces entités, taux par protection set, entités hors périmètre |
+| Activité | Sauvegardes du jour, tâches des 7 derniers jours et tâches en cours |
+| Cibles de sauvegarde | Remplissage de chaque cible et espace utilisé dans le temps |
+| Santé de la collecte | Protection sets, entités suivies, durée de la collecte |
+
+## Fréquence de rafraîchissement
+
+| Étape | Fréquence par défaut | Réglage |
+|---|---|---|
+| L'exporter interroge R-Cloud | toutes les 10 minutes | `RCLOUD_INTERVAL` |
+| Prometheus lit l'exporter | toutes les minutes | `scrape_interval` dans `prometheus.yml` |
+| Grafana recharge le tableau de bord | toutes les 5 minutes | liste *Refresh* du tableau de bord |
+
+L'indicateur « Dernière collecte réussie » oscille donc normalement entre 0 et
+11 minutes environ. Il passe à l'orange au-delà de 30 minutes : l'exporter ne
+collecte alors plus, et son journal dit pourquoi.
+
+Gardez `scrape_interval` sous 5 minutes : au-delà, Prometheus considère les
+valeurs comme périmées entre deux lectures et Grafana affiche des trous.
+
 ## Limites connues
 
 - **Validé sur un seul compte réel**, qui ne protège que du SaaS Microsoft 365
@@ -143,9 +172,10 @@ Quand une collecte échoue, seules les quatre premières métriques sont exposé
   instances sur des ports différents.
 - Les applications (`protectionSets/{id}/applications`) ne sont pas collectées :
   elles sont hors du périmètre de conformité de R-Cloud.
-- Les statistiques « du jour » sont celles que R-Cloud calcule ; l'heure à
+- Les sauvegardes « du jour » sont celles que R-Cloud calcule ; l'heure à
   laquelle elles repartent de zéro dépend de R-Cloud.
+- Les tâches et les événements ne sont exposés que cumulés sur 7 jours. R-Cloud
+  les renvoie par tranches glissantes dont la plus récente se vide par à-coups :
+  elle ne peut pas servir de compteur « du jour ».
 - L'âge de la dernière sauvegarde de chaque entité n'est pas exposé.
 - Le guide de déploiement suppose un serveur Linux avec systemd.
-
-

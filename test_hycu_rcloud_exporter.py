@@ -38,8 +38,9 @@ FAKE_API = {
     ],
     "dashboards/backups": {"items": [{"failedCount": [3, 9, 9, 9, 9, 9, 9], "warningCount": [1, 0, 0, 0, 0, 0, 0],
                                       "successCount": [40, 0, 0, 0, 0, 0, 0]}]},
-    "dashboards/tasks": {"items": [{"failedCount": [2] * 7, "warningCount": [0] * 7, "successCount": [50] * 7,
-                                    "inProgressCount": [4] * 7}]},
+    "dashboards/tasks": {"items": [{"failedCount": [0, 1, 0, 0, 0, 1, 0], "warningCount": [0] * 7,
+                                    "successCount": [4, 121, 59, 50, 147, 211, 208],
+                                    "inProgressCount": [6, 7, 1, 0, 0, 1, 0]}]},
     # dashboards/events absent : ce tableau de bord doit être ignoré sans faire échouer la collecte
     "dashboards/targets": {"items": [{"buckets": [
         {"name": "s3-backup", "totalUsageBytes": 750, "freeSizeInBytes": 250, "accessible": True},
@@ -99,13 +100,19 @@ class CollectTest(unittest.TestCase):
         self.assertIn("hycu_rcloud_entities_non_compliant_unnamed 5\n", text)
         self.assertIn(f'compliance="non_compliant"}} {ex.MAX_NAMED + 5}\n', text)
 
-    def test_today_stats_use_index_zero(self):
+    def test_backups_today_uses_index_zero(self):
         self.assertLine('hycu_rcloud_backups_today{result="failed"} 3')
         self.assertLine('hycu_rcloud_backups_today{result="success"} 40')
-        self.assertLine('hycu_rcloud_tasks_today{result="in_progress"} 4')
+
+    def test_tasks_are_summed_over_seven_days(self):
+        # la première tranche des tâches n'est pas « aujourd'hui » : on expose la somme et les tâches en cours
+        self.assertLine('hycu_rcloud_tasks_7d{result="success"} 800')
+        self.assertLine('hycu_rcloud_tasks_7d{result="failed"} 2')
+        self.assertLine('hycu_rcloud_tasks_in_progress 15')
+        self.assertNotIn("hycu_rcloud_tasks_today", self.text)
 
     def test_missing_dashboard_is_skipped_not_fatal(self):
-        self.assertNotIn("hycu_rcloud_events_today", self.text)
+        self.assertNotIn("hycu_rcloud_events_7d", self.text)
         self.assertLine("hycu_rcloud_dashboard_errors 1")
 
     def test_targets(self):
