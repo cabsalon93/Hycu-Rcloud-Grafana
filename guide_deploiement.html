@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Superviser HYCU R-Cloud avec Prometheus et Grafana : guide de déploiement</title>
+<style>
+:root {
+  --bg: #f7f6f3; --panel: #ffffff; --fg: #1d1c1a; --muted: #66645e; --line: #e2e0da;
+  --accent: #5b3fd1; --accent-soft: #efecfb; --code-bg: #1f1e24; --code-fg: #ecebf2;
+  --ok: #17806d; --ok-soft: #e4f4f0; --warn: #a55a09; --warn-soft: #fbf0e0; --bad: #b3261e; --bad-soft: #fbe9e7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514; --panel: #1e1e1c; --fg: #ecebe6; --muted: #a5a39c; --line: #34332f;
+    --accent: #a593f8; --accent-soft: #2a2542; --code-bg: #0f0f12; --code-fg: #e6e5ee;
+    --ok: #4cc7b0; --ok-soft: #16302b; --warn: #eea250; --warn-soft: #33250f; --bad: #f0776f; --bad-soft: #3a1b18;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
+header.cover { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+.kicker { color: var(--accent); font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+h1 { font-size: 32px; line-height: 1.2; margin: 6px 0 10px; letter-spacing: -.01em; }
+h2 { font-size: 23px; margin: 48px 0 12px; padding-top: 8px; letter-spacing: -.01em; }
+h3 { font-size: 17px; margin: 26px 0 8px; }
+p { margin: 0 0 12px; }
+.lede { font-size: 18px; color: var(--muted); max-width: 70ch; }
+a { color: var(--accent); }
+ul, ol { margin: 0 0 12px; padding-left: 1.4em; }
+li { margin-bottom: 5px; }
+code { font: 14px/1.5 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 0 0 14px; font: 14px/1.55 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; }
+pre code { background: none; padding: 0; color: inherit; }
+pre .c { color: #9c9aa8; }
+.toc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+.toc ol { margin: 0; columns: 2; column-gap: 32px; }
+.toc li { break-inside: avoid; }
+.step { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; margin-right: 10px; vertical-align: 3px; }
+@media (prefers-color-scheme: dark) { .step { color: #15131f; } }
+.note { background: var(--panel); border: 1px solid var(--line); padding: 12px 16px; border-radius: 8px; margin: 0 0 14px; }
+.note strong:first-child { display: block; margin-bottom: 2px; color: var(--accent); }
+.note p:last-child, .note ul:last-child { margin-bottom: 0; }
+.tablewrap { overflow-x: auto; margin: 0 0 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+.flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.flow .box { flex: 1 1 150px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.flow .box b { display: block; }
+.flow .box span { font-size: 14px; color: var(--muted); }
+.flow .box.me { border-color: var(--accent); background: var(--accent-soft); }
+.flow .arrow { align-self: center; color: var(--muted); font-size: 20px; }
+.check { list-style: none; padding-left: 0; }
+.check li { padding-left: 28px; position: relative; }
+.check li::before { content: "☐"; position: absolute; left: 4px; color: var(--accent); }
+.shot { margin: 0 0 16px; }
+.shot svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.shot figcaption { font-size: 14px; color: var(--muted); margin-top: 6px; }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+@media (max-width: 640px) { .toc ol { columns: 1; } h1 { font-size: 26px; } .flow .arrow { display: none; } }
+@media print {
+  body { background: #fff; font-size: 12pt; }
+  .page { max-width: none; padding: 0; }
+  pre { white-space: pre-wrap; border: 1px solid #ccc; background: #f4f4f4; color: #000; }
+  pre .c { color: #555; }
+  h2 { break-after: avoid; }
+  pre, table, .note { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="cover">
+  <div class="kicker">Guide de déploiement</div>
+  <h1>Superviser HYCU R-Cloud avec Prometheus et Grafana</h1>
+  <p class="lede">Ce guide vous accompagne pas à pas, sans prérequis particulier, pour voir la conformité de vos sauvegardes R-Cloud dans Grafana et recevoir une alerte quand une entité n'est plus protégée comme prévu. Comptez environ 30 minutes.</p>
+</header>
+
+<nav class="toc" aria-label="Sommaire">
+  <ol>
+    <li><a href="#principe">Comment ça marche</a></li>
+    <li><a href="#contenu">Contenu du dossier</a></li>
+    <li><a href="#prerequis">Ce qu'il vous faut avant de commencer</a></li>
+    <li><a href="#etape1">Étape 1 : installer l'exporter</a></li>
+    <li><a href="#etape2">Étape 2 : le lancer comme un service</a></li>
+    <li><a href="#etape3">Étape 3 : brancher Prometheus</a></li>
+    <li><a href="#etape4">Étape 4 : activer les alertes</a></li>
+    <li><a href="#etape5">Étape 5 : importer le tableau de bord Grafana</a></li>
+    <li><a href="#metriques">Comprendre les métriques</a></li>
+    <li><a href="#depannage">Dépannage</a></li>
+  </ol>
+</nav>
+
+<h2 id="principe">1. Comment ça marche</h2>
+<p>Prometheus ne sait pas parler directement à R-Cloud. On place donc entre les deux un petit programme, appelé <strong>exporter</strong>, qui fait la traduction.</p>
+<div class="flow">
+  <div class="box"><b>API HYCU R-Cloud</b><span>L'état de vos sauvegardes, chez HYCU</span></div>
+  <div class="arrow">→</div>
+  <div class="box me"><b>Exporter R-Cloud</b><span>Interroge R-Cloud toutes les 10 minutes et publie le résultat sur <code>/metrics</code></span></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>Prometheus</b><span>Vient lire <code>/metrics</code> chaque minute, garde l'historique, déclenche les alertes</span></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>Grafana</b><span>Affiche les tableaux de bord</span></div>
+</div>
+<p>L'exporter suit quatre choses : la <strong>conformité</strong> de chaque entité protégée (machines virtuelles, buckets, applications SaaS) dans chaque protection set, les <strong>sauvegardes</strong> et les <strong>tâches</strong> du jour, et l'<strong>espace</strong> des cibles de sauvegarde. Il ne fait que <strong>lire</strong> des informations chez HYCU : il ne modifie rien et ne lance aucune sauvegarde ni restauration.</p>
+
+<h2 id="contenu">2. Contenu du dossier</h2>
+<div class="tablewrap"><table>
+  <tr><th>Fichier</th><th>À quoi il sert</th><th>Où il va</th></tr>
+  <tr><td><code>hycu_rcloud_exporter.py</code></td><td>L'exporter lui-même</td><td>Serveur de l'exporter</td></tr>
+  <tr><td><code>hycu-rcloud-exporter.env.example</code></td><td>Modèle de configuration (compte et clé API)</td><td>Serveur de l'exporter</td></tr>
+  <tr><td><code>hycu-rcloud-exporter.service</code></td><td>Démarre l'exporter automatiquement avec le serveur</td><td>Serveur de l'exporter</td></tr>
+  <tr><td><code>prometheus_scrape.yml</code></td><td>Les quelques lignes à ajouter à la configuration de Prometheus</td><td>Serveur Prometheus</td></tr>
+  <tr><td><code>hycu_rcloud_alerts.yml</code></td><td>Huit règles d'alerte prêtes à l'emploi</td><td>Serveur Prometheus</td></tr>
+  <tr><td><code>grafana_dashboard.json</code></td><td>Le tableau de bord à importer</td><td>Grafana (par le navigateur)</td></tr>
+  <tr><td><code>guide_deploiement.html</code></td><td>Ce guide</td><td></td></tr>
+</table></div>
+
+<h2 id="prerequis">3. Ce qu'il vous faut avant de commencer</h2>
+<ul class="check">
+  <li><strong>Un serveur Linux</strong> pour héberger l'exporter. Le plus simple est d'utiliser le serveur où tourne déjà Prometheus. Il vous faut un compte avec les droits <code>sudo</code>.</li>
+  <li><strong>Python 3.8 ou plus récent</strong> sur ce serveur. Aucune bibliothèque supplémentaire n'est nécessaire. Pour vérifier : <code>python3 --version</code></li>
+  <li><strong>Un accès Internet sortant en HTTPS</strong> (port 443) depuis ce serveur vers <code>authentication.r-cloud.hycu.com</code>, <code>registry.r-cloud.hycu.com</code> et l'adresse du « manager » de votre compte. Cette dernière s'affiche dans le journal de l'exporter à son premier démarrage.</li>
+  <li><strong>Prometheus et Grafana déjà installés</strong> et en fonctionnement.</li>
+  <li><strong>L'identifiant de votre compte R-Cloud</strong> (<em>account ID</em>).</li>
+  <li><strong>Une clé API R-Cloud</strong>, créée dans le portail R-Cloud. Elle a la forme <code>identifiant:secret</code>. Si vous n'en avez pas, demandez-la à votre administrateur HYCU ou à votre partenaire.</li>
+  <li><strong>Une horloge à l'heure</strong> sur le serveur. Vérifiez avec <code>date -u</code> : le résultat doit être l'heure française moins 1 heure en hiver, moins 2 heures en été.</li>
+</ul>
+<div class="note">
+  <strong>Les ports utilisés dans ce guide</strong>
+  <p>Exporter R-Cloud : <code>9878</code> · Prometheus : <code>9090</code> · Grafana : <code>3000</code>. Ce sont les valeurs par défaut ; adaptez-les si votre installation est différente.</p>
+</div>
+<div class="note">
+  <strong>Comment lire les commandes</strong>
+  <p>Les blocs sombres contiennent des commandes à copier dans un terminal sur le serveur. Les lignes grises qui commencent par <code>#</code> sont des explications : inutile de les copier.</p>
+</div>
+
+<h2 id="etape1"><span class="step">1</span>Installer l'exporter</h2>
+<p>Copiez d'abord le dossier de livraison sur le serveur (par exemple avec WinSCP ou <code>scp</code>), puis ouvrez un terminal dans ce dossier.</p>
+
+<h3>1.1 Créer un compte dédié et copier le programme</h3>
+<p>L'exporter tourne sous un compte système à lui, sans mot de passe ni droits particuliers. C'est une bonne pratique : s'il avait un problème, il ne pourrait rien abîmer.</p>
+<pre><code><span class="c"># Compte système sans connexion possible</span>
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin hycu-exporter
+
+<span class="c"># Dossier du programme</span>
+sudo mkdir -p /opt/hycu-rcloud-exporter
+sudo cp hycu_rcloud_exporter.py /opt/hycu-rcloud-exporter/</code></pre>
+<p>Si la première commande répond que l'utilisateur <code>hycu-exporter</code> existe déjà, c'est sans importance : continuez.</p>
+
+<h3>1.2 Renseigner le compte et la clé API</h3>
+<pre><code>sudo cp hycu-rcloud-exporter.env.example /etc/hycu-rcloud-exporter.env
+sudo nano /etc/hycu-rcloud-exporter.env</code></pre>
+<p>Dans l'éditeur, remplacez les deux valeurs :</p>
+<pre><code>RCLOUD_ACCOUNT_ID=votre-identifiant-de-compte
+RCLOUD_API_KEY=identifiant:secret</code></pre>
+<p>Pas d'espace autour du signe <code>=</code>, pas de guillemets. Dans <code>nano</code>, enregistrez avec <kbd>Ctrl</kbd>+<kbd>O</kbd> puis <kbd>Entrée</kbd>, et quittez avec <kbd>Ctrl</kbd>+<kbd>X</kbd>.</p>
+<p>Protégez ensuite ce fichier, car il contient votre clé :</p>
+<pre><code>sudo chown root:hycu-exporter /etc/hycu-rcloud-exporter.env
+sudo chmod 640 /etc/hycu-rcloud-exporter.env</code></pre>
+<div class="note warn">
+  <strong>La clé API est un secret</strong>
+  <p>Toute personne qui la possède peut lire l'état de vos sauvegardes. Ne l'envoyez pas par e-mail, ne la mettez pas dans un dépôt Git, et ne la passez jamais en argument d'une commande.</p>
+</div>
+
+<h2 id="etape2"><span class="step">2</span>Le lancer comme un service</h2>
+<p>Un <em>service</em> est un programme que Linux démarre tout seul au démarrage du serveur et relance s'il s'arrête.</p>
+<pre><code>sudo cp hycu-rcloud-exporter.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now hycu-rcloud-exporter</code></pre>
+
+<h3>2.1 Vérifier qu'il tourne</h3>
+<pre><code>sudo systemctl status hycu-rcloud-exporter</code></pre>
+<p>Vous devez lire <code>active (running)</code>. Regardez ensuite son journal :</p>
+<pre><code>sudo journalctl -u hycu-rcloud-exporter -n 20</code></pre>
+<p>Une ligne <code>Manager R-Cloud : https://…</code> apparaît d'abord, puis <code>Collecte OK en … s</code>. Sur un grand compte, la première collecte peut prendre plusieurs minutes.</p>
+
+<h3>2.2 Lire les métriques</h3>
+<pre><code>curl -s http://localhost:9878/metrics | grep -v '^#'</code></pre>
+<p>Vous devez obtenir une liste de ce type (les valeurs seront les vôtres) :</p>
+<pre><code>hycu_rcloud_up 1
+hycu_rcloud_auth_up 1
+hycu_rcloud_protection_sets 2
+hycu_rcloud_entities{protection_set="Bureautique",type="saas",service="Microsoft M365 Teams",compliance="compliant"} 112
+hycu_rcloud_entities{protection_set="Bureautique",type="saas",service="Microsoft M365 Teams",compliance="non_compliant"} 2
+hycu_rcloud_backups_today{result="failed"} 1
+hycu_rcloud_target_free_bytes{target="s3-backup"} 4178144185548
+…</code></pre>
+<div class="note ok">
+  <strong>Point de contrôle</strong>
+  <p>Dans cette liste, <code>hycu_rcloud_up 1</code> signifie que l'exporter fonctionne et lit bien vos données R-Cloud. La valeur se lit comme un voyant : <code>1</code> = tout va bien, <code>0</code> = échec. Vous pouvez passer à l'étape suivante.</p>
+</div>
+<p>Si vous obtenez autre chose, voyez la section <a href="#depannage">Dépannage</a>.</p>
+
+<h2 id="etape3"><span class="step">3</span>Brancher Prometheus</h2>
+<p>Il faut maintenant dire à Prometheus où aller chercher ces métriques. Cela se fait dans son fichier de configuration, sur le serveur Prometheus.</p>
+
+<h3>3.1 Trouver le fichier de configuration et l'outil de vérification</h3>
+<p>Leur emplacement dépend de la façon dont Prometheus a été installé. Pour le connaître :</p>
+<pre><code>ps aux | grep [p]rometheus</code></pre>
+<p>Dans le résultat, repérez <code>--config.file=</code> : le chemin qui suit est celui de votre fichier. Les deux cas les plus courants :</p>
+<div class="tablewrap"><table>
+  <tr><th>Installation</th><th>Fichier de configuration</th><th>Outil de vérification</th></tr>
+  <tr><td>Par le gestionnaire de paquets</td><td><code>/etc/prometheus/prometheus.yml</code></td><td><code>promtool</code></td></tr>
+  <tr><td>Par une archive</td><td><code>/opt/prometheus/prometheus.yml</code></td><td><code>/opt/prometheus/promtool</code></td></tr>
+</table></div>
+<p>La suite du guide utilise <code>/etc/prometheus/</code> et <code>promtool</code>. <strong>Si votre installation est différente, remplacez ces deux éléments par les vôtres dans toutes les commandes des étapes 3 et 4.</strong></p>
+
+<h3>3.2 Ajouter l'exporter à la configuration</h3>
+<pre><code><span class="c"># Faire d'abord une copie de sauvegarde</span>
+sudo cp /etc/prometheus/prometheus.yml /etc/prometheus/prometheus.yml.bak
+sudo nano /etc/prometheus/prometheus.yml</code></pre>
+<p>Repérez la ligne <code>scrape_configs:</code> qui existe déjà, et ajoutez <strong>à la fin de cette section</strong> le bloc suivant (c'est le contenu du fichier <code>prometheus_scrape.yml</code>) :</p>
+<pre><code>  - job_name: hycu_rcloud
+    scrape_interval: 1m
+    static_configs:
+      - targets: ["localhost:9878"]</code></pre>
+<ul>
+  <li>Si l'exporter n'est pas sur le même serveur que Prometheus, remplacez <code>localhost</code> par le nom ou l'adresse IP du serveur de l'exporter, et ouvrez le port <code>9878</code> entre les deux.</li>
+  <li>Ce format de fichier (YAML) est sensible à l'indentation : utilisez des <strong>espaces</strong>, jamais la touche Tabulation, et alignez <code>- job_name</code> sur les autres <code>- job_name</code> déjà présents.</li>
+</ul>
+<p>Enregistrez avec <kbd>Ctrl</kbd>+<kbd>O</kbd> puis <kbd>Entrée</kbd>, et quittez avec <kbd>Ctrl</kbd>+<kbd>X</kbd>.</p>
+
+<h3>3.3 Vérifier puis recharger</h3>
+<pre><code><span class="c"># Vérifie que le fichier est correct AVANT de recharger</span>
+promtool check config /etc/prometheus/prometheus.yml</code></pre>
+<p>La réponse doit se terminer par <code>SUCCESS</code>. Si <code>promtool</code> signale une erreur, corrigez-la avant d'aller plus loin : c'est presque toujours un problème d'indentation.</p>
+<pre><code><span class="c"># Recharge la configuration sans arrêter Prometheus</span>
+sudo kill -HUP $(pgrep -x prometheus)</code></pre>
+<p>Vous pouvez aussi redémarrer le service avec <code>sudo systemctl restart prometheus</code> ; la collecte s'interrompt alors quelques secondes.</p>
+
+<h3>3.4 Contrôler dans l'interface de Prometheus</h3>
+<p>Ouvrez <code>http://votre-serveur-prometheus:9090</code> dans un navigateur, puis le menu <strong>Status → Targets</strong> (<em>Target health</em> selon la version). Une ligne <code>hycu_rcloud</code> doit apparaître avec l'état <strong>UP</strong> en vert, au bout d'une minute environ.</p>
+<p>Juste après le rechargement, l'état affiché est <strong>UNKNOWN</strong> avec « Last Scrape : Never ». C'est normal : Prometheus n'a pas encore interrogé l'exporter. En attendant, vérifiez depuis le serveur Prometheus que l'exporter répond bien :</p>
+<pre><code>curl -s http://localhost:9878/metrics | head -5</code></pre>
+<p>Si des lignes <code>hycu_rcloud_…</code> s'affichent, rechargez la page <strong>Targets</strong> : l'état passe à <strong>UP</strong>. S'il passe à <strong>DOWN</strong>, la colonne <em>Error</em> en donne la raison (voir la section <a href="#depannage">Dépannage</a>).</p>
+<div class="note ok">
+  <strong>Point de contrôle</strong>
+  <p>Sur le serveur Prometheus, cette commande doit renvoyer un résultat qui contient <code>"value":[…,"1"]</code> :</p>
+  <p><code>curl -s 'http://localhost:9090/api/v1/query?query=hycu_rcloud_up'</code></p>
+</div>
+
+<h2 id="etape4"><span class="step">4</span>Activer les alertes</h2>
+<p>Le fichier <code>hycu_rcloud_alerts.yml</code> contient huit règles prêtes à l'emploi :</p>
+<div class="tablewrap"><table>
+  <tr><th>Alerte</th><th>Se déclenche quand…</th><th>Délai</th></tr>
+  <tr><td><code>HycuRcloudExporterDown</code></td><td>l'exporter ne répond plus du tout</td><td>15 min</td></tr>
+  <tr><td><code>HycuRcloudAuthFailed</code></td><td>la clé API est refusée ou expirée, ou le service d'authentification est injoignable</td><td>30 min</td></tr>
+  <tr><td><code>HycuRcloudCollectFailed</code></td><td>la clé est acceptée mais la lecture des données échoue</td><td>30 min</td></tr>
+  <tr><td><code>HycuRcloudEntityNonCompliant</code></td><td>une entité n'est pas conforme ; l'alerte donne son nom, son protection set et sa politique</td><td>2 h</td></tr>
+  <tr><td><code>HycuRcloudComplianceLow</code></td><td>le taux de conformité d'un protection set passe sous 90 %</td><td>2 h</td></tr>
+  <tr><td><code>HycuRcloudBackupsFailedToday</code></td><td>au moins une sauvegarde a échoué aujourd'hui</td><td>1 h</td></tr>
+  <tr><td><code>HycuRcloudTargetAlmostFull</code></td><td>une cible de sauvegarde a moins de 10 % d'espace libre</td><td>1 h</td></tr>
+  <tr><td><code>HycuRcloudTargetInaccessible</code></td><td>R-Cloud n'accède plus à une cible de sauvegarde</td><td>30 min</td></tr>
+</table></div>
+
+<h3>4.1 Installer les règles</h3>
+<pre><code>sudo mkdir -p /etc/prometheus/rules
+sudo cp hycu_rcloud_alerts.yml /etc/prometheus/rules/
+
+<span class="c"># Vérifie le fichier de règles</span>
+promtool check rules /etc/prometheus/rules/hycu_rcloud_alerts.yml</code></pre>
+
+<h3>4.2 Les déclarer dans Prometheus</h3>
+<p>Ouvrez de nouveau le fichier de configuration de Prometheus avec l'éditeur <code>nano</code> :</p>
+<pre><code>sudo nano /etc/prometheus/prometheus.yml</code></pre>
+<p>Cherchez la ligne <code>rule_files:</code> dans le fichier, puis :</p>
+<ul>
+  <li><strong>Si elle existe</strong>, ajoutez juste en dessous la ligne qui commence par un tiret, avec deux espaces devant.</li>
+  <li><strong>Si elle n'existe pas</strong>, ajoutez les deux lignes ci-dessous à la fin du fichier. La ligne <code>rule_files:</code> doit être collée tout à gauche, sans espace devant.</li>
+</ul>
+<pre><code>rule_files:
+  - /etc/prometheus/rules/hycu_rcloud_alerts.yml</code></pre>
+<p>Enregistrez avec <kbd>Ctrl</kbd>+<kbd>O</kbd> puis <kbd>Entrée</kbd>, et quittez avec <kbd>Ctrl</kbd>+<kbd>X</kbd>. Vérifiez ensuite le fichier et rechargez Prometheus :</p>
+<pre><code>promtool check config /etc/prometheus/prometheus.yml
+sudo kill -HUP $(pgrep -x prometheus)</code></pre>
+<p>Dans l'interface de Prometheus, le menu <strong>Alerts</strong> doit maintenant lister les huit alertes, en vert (<em>inactive</em>) si tout va bien.</p>
+<div class="note">
+  <strong>Recevoir les alertes par e-mail, Teams ou Slack</strong>
+  <p>Prometheus détecte les alertes, mais c'est un autre composant, <strong>Alertmanager</strong>, qui envoie les notifications. Si vous l'utilisez déjà pour vos autres outils, les alertes R-Cloud suivront automatiquement le même chemin, avec les étiquettes <code>severity: critical</code> ou <code>severity: warning</code>. Vous pouvez aussi créer vos alertes directement dans Grafana (menu <strong>Alerting</strong>) à partir des mêmes métriques.</p>
+</div>
+<p>Les seuils (90 %, 2 h, 10 %…) sont des valeurs de départ raisonnables. Vous pouvez les ajuster en modifiant le fichier de règles puis en rechargeant Prometheus.</p>
+
+<h2 id="etape5"><span class="step">5</span>Importer le tableau de bord Grafana</h2>
+<p>Ouvrez Grafana dans un navigateur : <code>http://votre-serveur-grafana:3000</code>.</p>
+
+<h3>5.1 Vérifier la source de données</h3>
+<p>Grafana doit connaître votre Prometheus. Allez dans <strong>Connections → Data sources</strong>. Si une source de type <strong>Prometheus</strong> existe déjà, passez directement au point 5.2. Sinon :</p>
+<ol>
+  <li>Cliquez sur <strong>Add new data source</strong> et choisissez <strong>Prometheus</strong>.</li>
+  <li>Dans <strong>Prometheus server URL</strong>, saisissez <code>http://votre-serveur-prometheus:9090</code> (ou <code>http://localhost:9090</code> si Grafana est sur le même serveur).</li>
+  <li>Cliquez sur <strong>Save &amp; test</strong>. Un message vert doit confirmer la connexion.</li>
+</ol>
+
+<h3>5.2 Importer le tableau de bord</h3>
+<ol>
+  <li>Allez dans <strong>Dashboards</strong>, puis <strong>New → Import</strong>.</li>
+  <li>Cliquez sur <strong>Upload dashboard JSON file</strong> et choisissez le fichier <code>grafana_dashboard.json</code> depuis votre poste.</li>
+  <li>Cliquez sur <strong>Import</strong>. Pour une mise à jour, Grafana propose <strong>Import (Overwrite)</strong> : acceptez.</li>
+  <li>En haut du tableau de bord, dans la liste <strong>Source de données</strong>, vérifiez que votre Prometheus est sélectionné.</li>
+</ol>
+
+<h3>5.3 Ce que vous voyez</h3>
+<figure class="shot">
+<svg viewBox="0 0 920 776" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aperçu du tableau de bord Grafana HYCU R-Cloud, avec des données fictives" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"><rect x="0.0" y="0.0" width="920.0" height="776.0" rx="8" fill="#111217"/><text x="12.0" y="20.0" font-size="11.5" fill="#d8d9da" text-anchor="start" font-weight="600">⌄ Vue d'ensemble</text><rect x="10.0" y="28.0" width="143.3" height="78.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="18.0" y="45.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Collecte</text><rect x="11.0" y="54.0" width="141.3" height="51.0" rx="2" fill="#56a64b"/><text x="81.7" y="88.5" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">OK</text><rect x="161.3" y="28.0" width="143.3" height="78.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="169.3" y="45.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Conformité</text><rect x="162.3" y="54.0" width="141.3" height="51.0" rx="2" fill="#ff9830"/><text x="233.0" y="88.5" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">97,4 %</text><rect x="312.7" y="28.0" width="143.3" height="78.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="320.7" y="45.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Entités non conformes</text><rect x="313.7" y="54.0" width="141.3" height="51.0" rx="2" fill="#e02f44"/><text x="384.3" y="88.5" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">10</text><rect x="464.0" y="28.0" width="143.3" height="78.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="472.0" y="45.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Sauvegardes en échec auj.</text><rect x="465.0" y="54.0" width="141.3" height="51.0" rx="2" fill="#e02f44"/><text x="535.7" y="88.5" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">1</text><rect x="615.3" y="28.0" width="143.3" height="78.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="623.3" y="45.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Cible la plus remplie</text><rect x="616.3" y="54.0" width="141.3" height="51.0" rx="2" fill="#56a64b"/><text x="687.0" y="88.5" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">62 %</text><rect x="766.7" y="28.0" width="143.3" height="78.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="774.7" y="45.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Dernière collecte réussie</text><rect x="767.7" y="54.0" width="141.3" height="51.0" rx="2" fill="#56a64b"/><text x="838.3" y="88.5" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">4 min</text><text x="12.0" y="126.0" font-size="11.5" fill="#d8d9da" text-anchor="start" font-weight="600">⌄ Conformité</text><rect x="10.0" y="134.0" width="330.0" height="150.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="18.0" y="151.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Taux de conformité par service</text><text x="22.0" y="181.0" font-size="10" fill="#d8d9da" text-anchor="start" font-weight="400">Exchange Online</text><rect x="118.0" y="170.0" width="160.0" height="15.0" rx="2" fill="#24272d"/><rect x="118.0" y="170.0" width="157.0" height="15.0" rx="2" fill="#56a64b"/><text x="328.0" y="181.0" font-size="10.5" fill="#56a64b" text-anchor="end" font-weight="600">98,1 %</text><text x="22.0" y="205.0" font-size="10" fill="#d8d9da" text-anchor="start" font-weight="400">OneDrive</text><rect x="118.0" y="194.0" width="160.0" height="15.0" rx="2" fill="#24272d"/><rect x="118.0" y="194.0" width="152.3" height="15.0" rx="2" fill="#ff9830"/><text x="328.0" y="205.0" font-size="10.5" fill="#ff9830" text-anchor="end" font-weight="600">95,2 %</text><text x="22.0" y="229.0" font-size="10" fill="#d8d9da" text-anchor="start" font-weight="400">SharePoint</text><rect x="118.0" y="218.0" width="160.0" height="15.0" rx="2" fill="#24272d"/><rect x="118.0" y="218.0" width="159.8" height="15.0" rx="2" fill="#56a64b"/><text x="328.0" y="229.0" font-size="10.5" fill="#56a64b" text-anchor="end" font-weight="600">99,9 %</text><text x="22.0" y="253.0" font-size="10" fill="#d8d9da" text-anchor="start" font-weight="400">Teams</text><rect x="118.0" y="242.0" width="160.0" height="15.0" rx="2" fill="#24272d"/><rect x="118.0" y="242.0" width="141.4" height="15.0" rx="2" fill="#e02f44"/><text x="328.0" y="253.0" font-size="10.5" fill="#e02f44" text-anchor="end" font-weight="600">88,4 %</text><rect x="348.0" y="134.0" width="270.0" height="150.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="356.0" y="151.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Entités non conformes par service</text><path d="M410.0,184.0 A38,38 0 0 1 410.0,260.0" fill="none" stroke="#f2cc0c" stroke-width="17"/><path d="M410.0,260.0 A38,38 0 0 1 373.9,210.3" fill="none" stroke="#56a64b" stroke-width="17"/><path d="M373.9,210.3 A38,38 0 0 1 410.0,184.0" fill="none" stroke="#ff9830" stroke-width="17"/><rect x="470.0" y="198.0" width="10.0" height="10.0" rx="2" fill="#f2cc0c"/><text x="486.0" y="207.0" font-size="10" fill="#8e9099" text-anchor="start" font-weight="400">OneDrive</text><text x="598.0" y="207.0" font-size="10" fill="#d8d9da" text-anchor="end" font-weight="600">5</text><rect x="470.0" y="215.0" width="10.0" height="10.0" rx="2" fill="#56a64b"/><text x="486.0" y="224.0" font-size="10" fill="#8e9099" text-anchor="start" font-weight="400">Exchange Online</text><text x="598.0" y="224.0" font-size="10" fill="#d8d9da" text-anchor="end" font-weight="600">3</text><rect x="470.0" y="232.0" width="10.0" height="10.0" rx="2" fill="#ff9830"/><text x="486.0" y="241.0" font-size="10" fill="#8e9099" text-anchor="start" font-weight="400">Teams</text><text x="598.0" y="241.0" font-size="10" fill="#d8d9da" text-anchor="end" font-weight="600">2</text><rect x="626.0" y="134.0" width="284.0" height="150.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="634.0" y="151.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Entités non conformes dans le temps</text><line x1="666" y1="162.0" x2="898" y2="162.0" stroke="#24272d"/><text x="660.0" y="165.5" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">6</text><line x1="666" y1="183.7" x2="898" y2="183.7" stroke="#24272d"/><text x="660.0" y="187.2" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">4</text><line x1="666" y1="205.3" x2="898" y2="205.3" stroke="#24272d"/><text x="660.0" y="208.8" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">2</text><line x1="666" y1="227.0" x2="898" y2="227.0" stroke="#24272d"/><text x="660.0" y="230.5" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">0</text><polygon points="666.0,194.5 670.9,194.5 670.9,194.5 675.9,194.5 675.9,194.5 680.8,194.5 680.8,194.5 685.7,194.5 685.7,194.5 690.7,194.5 690.7,194.5 695.6,194.5 695.6,194.5 700.6,194.5 700.6,194.5 705.5,194.5 705.5,194.5 710.4,194.5 710.4,194.5 715.4,194.5 715.4,194.5 720.3,194.5 720.3,194.5 725.2,194.5 725.2,194.5 730.2,194.5 730.2,194.5 735.1,194.5 735.1,194.5 740.0,194.5 740.0,194.5 745.0,194.5 745.0,194.5 749.9,194.5 749.9,194.5 754.9,194.5 754.9,194.5 759.8,194.5 759.8,194.5 764.7,194.5 764.7,194.5 769.7,194.5 769.7,194.5 774.6,194.5 774.6,194.5 779.5,194.5 779.5,194.5 784.5,194.5 784.5,194.5 789.4,194.5 789.4,194.5 794.3,194.5 794.3,194.5 799.3,194.5 799.3,194.5 804.2,194.5 804.2,194.5 809.1,194.5 809.1,194.5 814.1,194.5 814.1,172.8 819.0,172.8 819.0,172.8 824.0,172.8 824.0,172.8 828.9,172.8 828.9,172.8 833.8,172.8 833.8,172.8 838.8,172.8 838.8,172.8 843.7,172.8 843.7,172.8 848.6,172.8 848.6,172.8 853.6,172.8 853.6,172.8 858.5,172.8 858.5,172.8 863.4,172.8 863.4,172.8 868.4,172.8 868.4,172.8 873.3,172.8 873.3,172.8 878.3,172.8 878.3,172.8 883.2,172.8 883.2,172.8 888.1,172.8 888.1,172.8 893.1,172.8 893.1,172.8 898.0,172.8 898.0,172.8 898.0,227.0 666.0,227.0" fill="#f2cc0c" fill-opacity="0.10"/><polyline points="666.0,194.5 670.9,194.5 670.9,194.5 675.9,194.5 675.9,194.5 680.8,194.5 680.8,194.5 685.7,194.5 685.7,194.5 690.7,194.5 690.7,194.5 695.6,194.5 695.6,194.5 700.6,194.5 700.6,194.5 705.5,194.5 705.5,194.5 710.4,194.5 710.4,194.5 715.4,194.5 715.4,194.5 720.3,194.5 720.3,194.5 725.2,194.5 725.2,194.5 730.2,194.5 730.2,194.5 735.1,194.5 735.1,194.5 740.0,194.5 740.0,194.5 745.0,194.5 745.0,194.5 749.9,194.5 749.9,194.5 754.9,194.5 754.9,194.5 759.8,194.5 759.8,194.5 764.7,194.5 764.7,194.5 769.7,194.5 769.7,194.5 774.6,194.5 774.6,194.5 779.5,194.5 779.5,194.5 784.5,194.5 784.5,194.5 789.4,194.5 789.4,194.5 794.3,194.5 794.3,194.5 799.3,194.5 799.3,194.5 804.2,194.5 804.2,194.5 809.1,194.5 809.1,194.5 814.1,194.5 814.1,172.8 819.0,172.8 819.0,172.8 824.0,172.8 824.0,172.8 828.9,172.8 828.9,172.8 833.8,172.8 833.8,172.8 838.8,172.8 838.8,172.8 843.7,172.8 843.7,172.8 848.6,172.8 848.6,172.8 853.6,172.8 853.6,172.8 858.5,172.8 858.5,172.8 863.4,172.8 863.4,172.8 868.4,172.8 868.4,172.8 873.3,172.8 873.3,172.8 878.3,172.8 878.3,172.8 883.2,172.8 883.2,172.8 888.1,172.8 888.1,172.8 893.1,172.8 893.1,172.8 898.0,172.8 898.0,172.8" fill="none" stroke="#f2cc0c" stroke-width="1.8"/><rect x="636.0" y="239.0" width="12.0" height="3.0" rx="1" fill="#f2cc0c"/><text x="653.0" y="243.0" font-size="9" fill="#8e9099" text-anchor="start" font-weight="400">OneDrive</text><text x="900.0" y="243.0" font-size="9" fill="#d8d9da" text-anchor="end" font-weight="600">5</text><polygon points="666.0,205.3 670.9,205.3 670.9,205.3 675.9,205.3 675.9,205.3 680.8,205.3 680.8,205.3 685.7,205.3 685.7,205.3 690.7,205.3 690.7,205.3 695.6,205.3 695.6,205.3 700.6,205.3 700.6,205.3 705.5,205.3 705.5,205.3 710.4,205.3 710.4,205.3 715.4,205.3 715.4,205.3 720.3,205.3 720.3,205.3 725.2,205.3 725.2,205.3 730.2,205.3 730.2,205.3 735.1,205.3 735.1,194.5 740.0,194.5 740.0,194.5 745.0,194.5 745.0,194.5 749.9,194.5 749.9,194.5 754.9,194.5 754.9,194.5 759.8,194.5 759.8,194.5 764.7,194.5 764.7,194.5 769.7,194.5 769.7,194.5 774.6,194.5 774.6,194.5 779.5,194.5 779.5,194.5 784.5,194.5 784.5,194.5 789.4,194.5 789.4,194.5 794.3,194.5 794.3,194.5 799.3,194.5 799.3,194.5 804.2,194.5 804.2,194.5 809.1,194.5 809.1,194.5 814.1,194.5 814.1,194.5 819.0,194.5 819.0,194.5 824.0,194.5 824.0,194.5 828.9,194.5 828.9,194.5 833.8,194.5 833.8,194.5 838.8,194.5 838.8,194.5 843.7,194.5 843.7,194.5 848.6,194.5 848.6,194.5 853.6,194.5 853.6,194.5 858.5,194.5 858.5,194.5 863.4,194.5 863.4,194.5 868.4,194.5 868.4,194.5 873.3,194.5 873.3,194.5 878.3,194.5 878.3,194.5 883.2,194.5 883.2,194.5 888.1,194.5 888.1,194.5 893.1,194.5 893.1,194.5 898.0,194.5 898.0,194.5 898.0,227.0 666.0,227.0" fill="#56a64b" fill-opacity="0.10"/><polyline points="666.0,205.3 670.9,205.3 670.9,205.3 675.9,205.3 675.9,205.3 680.8,205.3 680.8,205.3 685.7,205.3 685.7,205.3 690.7,205.3 690.7,205.3 695.6,205.3 695.6,205.3 700.6,205.3 700.6,205.3 705.5,205.3 705.5,205.3 710.4,205.3 710.4,205.3 715.4,205.3 715.4,205.3 720.3,205.3 720.3,205.3 725.2,205.3 725.2,205.3 730.2,205.3 730.2,205.3 735.1,205.3 735.1,194.5 740.0,194.5 740.0,194.5 745.0,194.5 745.0,194.5 749.9,194.5 749.9,194.5 754.9,194.5 754.9,194.5 759.8,194.5 759.8,194.5 764.7,194.5 764.7,194.5 769.7,194.5 769.7,194.5 774.6,194.5 774.6,194.5 779.5,194.5 779.5,194.5 784.5,194.5 784.5,194.5 789.4,194.5 789.4,194.5 794.3,194.5 794.3,194.5 799.3,194.5 799.3,194.5 804.2,194.5 804.2,194.5 809.1,194.5 809.1,194.5 814.1,194.5 814.1,194.5 819.0,194.5 819.0,194.5 824.0,194.5 824.0,194.5 828.9,194.5 828.9,194.5 833.8,194.5 833.8,194.5 838.8,194.5 838.8,194.5 843.7,194.5 843.7,194.5 848.6,194.5 848.6,194.5 853.6,194.5 853.6,194.5 858.5,194.5 858.5,194.5 863.4,194.5 863.4,194.5 868.4,194.5 868.4,194.5 873.3,194.5 873.3,194.5 878.3,194.5 878.3,194.5 883.2,194.5 883.2,194.5 888.1,194.5 888.1,194.5 893.1,194.5 893.1,194.5 898.0,194.5 898.0,194.5" fill="none" stroke="#56a64b" stroke-width="1.8"/><rect x="636.0" y="252.0" width="12.0" height="3.0" rx="1" fill="#56a64b"/><text x="653.0" y="256.0" font-size="9" fill="#8e9099" text-anchor="start" font-weight="400">Exchange Online</text><text x="900.0" y="256.0" font-size="9" fill="#d8d9da" text-anchor="end" font-weight="600">3</text><polygon points="666.0,227.0 670.9,227.0 670.9,227.0 675.9,227.0 675.9,227.0 680.8,227.0 680.8,227.0 685.7,227.0 685.7,227.0 690.7,227.0 690.7,227.0 695.6,227.0 695.6,227.0 700.6,227.0 700.6,227.0 705.5,227.0 705.5,227.0 710.4,227.0 710.4,227.0 715.4,227.0 715.4,227.0 720.3,227.0 720.3,227.0 725.2,227.0 725.2,227.0 730.2,227.0 730.2,227.0 735.1,227.0 735.1,227.0 740.0,227.0 740.0,227.0 745.0,227.0 745.0,227.0 749.9,227.0 749.9,227.0 754.9,227.0 754.9,227.0 759.8,227.0 759.8,227.0 764.7,227.0 764.7,227.0 769.7,227.0 769.7,227.0 774.6,227.0 774.6,227.0 779.5,227.0 779.5,227.0 784.5,227.0 784.5,227.0 789.4,227.0 789.4,227.0 794.3,227.0 794.3,227.0 799.3,227.0 799.3,227.0 804.2,227.0 804.2,227.0 809.1,227.0 809.1,227.0 814.1,227.0 814.1,227.0 819.0,227.0 819.0,227.0 824.0,227.0 824.0,227.0 828.9,227.0 828.9,227.0 833.8,227.0 833.8,227.0 838.8,227.0 838.8,227.0 843.7,227.0 843.7,227.0 848.6,227.0 848.6,227.0 853.6,227.0 853.6,205.3 858.5,205.3 858.5,205.3 863.4,205.3 863.4,205.3 868.4,205.3 868.4,205.3 873.3,205.3 873.3,205.3 878.3,205.3 878.3,205.3 883.2,205.3 883.2,205.3 888.1,205.3 888.1,205.3 893.1,205.3 893.1,205.3 898.0,205.3 898.0,205.3 898.0,227.0 666.0,227.0" fill="#ff9830" fill-opacity="0.10"/><polyline points="666.0,227.0 670.9,227.0 670.9,227.0 675.9,227.0 675.9,227.0 680.8,227.0 680.8,227.0 685.7,227.0 685.7,227.0 690.7,227.0 690.7,227.0 695.6,227.0 695.6,227.0 700.6,227.0 700.6,227.0 705.5,227.0 705.5,227.0 710.4,227.0 710.4,227.0 715.4,227.0 715.4,227.0 720.3,227.0 720.3,227.0 725.2,227.0 725.2,227.0 730.2,227.0 730.2,227.0 735.1,227.0 735.1,227.0 740.0,227.0 740.0,227.0 745.0,227.0 745.0,227.0 749.9,227.0 749.9,227.0 754.9,227.0 754.9,227.0 759.8,227.0 759.8,227.0 764.7,227.0 764.7,227.0 769.7,227.0 769.7,227.0 774.6,227.0 774.6,227.0 779.5,227.0 779.5,227.0 784.5,227.0 784.5,227.0 789.4,227.0 789.4,227.0 794.3,227.0 794.3,227.0 799.3,227.0 799.3,227.0 804.2,227.0 804.2,227.0 809.1,227.0 809.1,227.0 814.1,227.0 814.1,227.0 819.0,227.0 819.0,227.0 824.0,227.0 824.0,227.0 828.9,227.0 828.9,227.0 833.8,227.0 833.8,227.0 838.8,227.0 838.8,227.0 843.7,227.0 843.7,227.0 848.6,227.0 848.6,227.0 853.6,227.0 853.6,205.3 858.5,205.3 858.5,205.3 863.4,205.3 863.4,205.3 868.4,205.3 868.4,205.3 873.3,205.3 873.3,205.3 878.3,205.3 878.3,205.3 883.2,205.3 883.2,205.3 888.1,205.3 888.1,205.3 893.1,205.3 893.1,205.3 898.0,205.3 898.0,205.3" fill="none" stroke="#ff9830" stroke-width="1.8"/><rect x="636.0" y="265.0" width="12.0" height="3.0" rx="1" fill="#ff9830"/><text x="653.0" y="269.0" font-size="9" fill="#8e9099" text-anchor="start" font-weight="400">Teams</text><text x="900.0" y="269.0" font-size="9" fill="#d8d9da" text-anchor="end" font-weight="600">2</text><rect x="10.0" y="292.0" width="900.0" height="96.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="18.0" y="309.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Entités non conformes</text><text x="20.0" y="328.0" font-size="10" fill="#8e9099" text-anchor="start" font-weight="600">Entité</text><text x="340.0" y="328.0" font-size="10" fill="#8e9099" text-anchor="start" font-weight="600">Service</text><text x="570.0" y="328.0" font-size="10" fill="#8e9099" text-anchor="start" font-weight="600">Politique</text><text x="750.0" y="328.0" font-size="10" fill="#8e9099" text-anchor="start" font-weight="600">Protection set</text><line x1="18" y1="334" x2="902" y2="334" stroke="#24272d"/><text x="20.0" y="346.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">prenom.nom@exemple.fr</text><text x="340.0" y="346.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Microsoft M365 OneDrive For Business</text><text x="570.0" y="346.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Bronze-OneDrive</text><text x="750.0" y="346.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Bureautique</text><line x1="18" y1="351" x2="902" y2="351" stroke="#24272d"/><text x="20.0" y="363.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">compta@exemple.fr</text><text x="340.0" y="363.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Microsoft M365 Exchange Online</text><text x="570.0" y="363.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Bronze-Exchange</text><text x="750.0" y="363.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Bureautique</text><line x1="18" y1="368" x2="902" y2="368" stroke="#24272d"/><text x="20.0" y="380.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Projet Alpha (alpha@exemple.fr)</text><text x="340.0" y="380.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Microsoft M365 Teams</text><text x="570.0" y="380.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Bronze-Teams</text><text x="750.0" y="380.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="400">Bureautique</text><text x="12.0" y="408.0" font-size="11.5" fill="#d8d9da" text-anchor="start" font-weight="600">⌄ Activité du jour</text><rect x="10.0" y="416.0" width="446.0" height="92.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="18.0" y="433.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Sauvegardes du jour</text><rect x="18.0" y="444.0" width="138.0" height="56.0" rx="2" fill="#56a64b"/><text x="87.0" y="460.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">Réussies</text><text x="87.0" y="486.0" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">126</text><rect x="164.0" y="444.0" width="138.0" height="56.0" rx="2" fill="#ff9830"/><text x="233.0" y="460.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">Avertissement</text><text x="233.0" y="486.0" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">12</text><rect x="310.0" y="444.0" width="138.0" height="56.0" rx="2" fill="#e02f44"/><text x="379.0" y="460.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">En échec</text><text x="379.0" y="486.0" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">1</text><rect x="464.0" y="416.0" width="446.0" height="92.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="472.0" y="433.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Tâches du jour</text><rect x="472.0" y="444.0" width="101.5" height="56.0" rx="2" fill="#56a64b"/><text x="522.8" y="460.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">Réussies</text><text x="522.8" y="486.0" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">48</text><rect x="581.5" y="444.0" width="101.5" height="56.0" rx="2" fill="#ff9830"/><text x="632.2" y="460.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">Avertissement</text><text x="632.2" y="486.0" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">3</text><rect x="691.0" y="444.0" width="101.5" height="56.0" rx="2" fill="#e02f44"/><text x="741.8" y="460.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">En échec</text><text x="741.8" y="486.0" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">0</text><rect x="800.5" y="444.0" width="101.5" height="56.0" rx="2" fill="#5794f2"/><text x="851.2" y="460.0" font-size="10" fill="#ffffff" text-anchor="middle" font-weight="400">En cours</text><text x="851.2" y="486.0" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">4</text><text x="12.0" y="528.0" font-size="11.5" fill="#d8d9da" text-anchor="start" font-weight="600">⌄ Cibles de sauvegarde</text><rect x="10.0" y="536.0" width="380.0" height="132.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="18.0" y="553.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Remplissage des cibles</text><text x="22.0" y="587.0" font-size="10" fill="#d8d9da" text-anchor="start" font-weight="400">s3-production</text><rect x="118.0" y="576.0" width="210.0" height="15.0" rx="2" fill="#24272d"/><rect x="118.0" y="576.0" width="130.2" height="15.0" rx="2" fill="#56a64b"/><text x="378.0" y="587.0" font-size="10.5" fill="#56a64b" text-anchor="end" font-weight="600">62 %</text><text x="22.0" y="611.0" font-size="10" fill="#d8d9da" text-anchor="start" font-weight="400">s3-archives</text><rect x="118.0" y="600.0" width="210.0" height="15.0" rx="2" fill="#24272d"/><rect x="118.0" y="600.0" width="71.4" height="15.0" rx="2" fill="#56a64b"/><text x="378.0" y="611.0" font-size="10.5" fill="#56a64b" text-anchor="end" font-weight="600">34 %</text><text x="22.0" y="635.0" font-size="10" fill="#d8d9da" text-anchor="start" font-weight="400">s3-test</text><rect x="118.0" y="624.0" width="210.0" height="15.0" rx="2" fill="#24272d"/><rect x="118.0" y="624.0" width="6.3" height="15.0" rx="2" fill="#56a64b"/><text x="378.0" y="635.0" font-size="10.5" fill="#56a64b" text-anchor="end" font-weight="600">3 %</text><rect x="398.0" y="536.0" width="512.0" height="132.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="406.0" y="553.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Espace utilisé par cible</text><line x1="438" y1="564.0" x2="898" y2="564.0" stroke="#24272d"/><text x="432.0" y="567.5" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">60 TiB</text><line x1="438" y1="579.7" x2="898" y2="579.7" stroke="#24272d"/><text x="432.0" y="583.2" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">40 TiB</text><line x1="438" y1="595.3" x2="898" y2="595.3" stroke="#24272d"/><text x="432.0" y="598.8" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">20 TiB</text><line x1="438" y1="611.0" x2="898" y2="611.0" stroke="#24272d"/><text x="432.0" y="614.5" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">0 TiB</text><polygon points="438.0,576.5 447.8,576.5 447.8,576.5 457.6,576.5 457.6,576.4 467.4,576.4 467.4,576.4 477.1,576.4 477.1,576.3 486.9,576.3 486.9,576.2 496.7,576.2 496.7,576.2 506.5,576.2 506.5,576.1 516.3,576.1 516.3,576.1 526.1,576.1 526.1,576.0 535.9,576.0 535.9,576.0 545.7,576.0 545.7,575.9 555.4,575.9 555.4,575.9 565.2,575.9 565.2,575.8 575.0,575.8 575.0,575.7 584.8,575.7 584.8,575.7 594.6,575.7 594.6,575.6 604.4,575.6 604.4,575.6 614.2,575.6 614.2,575.5 624.0,575.5 624.0,575.5 633.7,575.5 633.7,575.4 643.5,575.4 643.5,575.3 653.3,575.3 653.3,575.3 663.1,575.3 663.1,575.2 672.9,575.2 672.9,575.2 682.7,575.2 682.7,575.1 692.5,575.1 692.5,575.1 702.3,575.1 702.3,575.0 712.0,575.0 712.0,574.9 721.8,574.9 721.8,574.9 731.6,574.9 731.6,574.8 741.4,574.8 741.4,574.8 751.2,574.8 751.2,574.7 761.0,574.7 761.0,574.7 770.8,574.7 770.8,574.6 780.6,574.6 780.6,574.5 790.3,574.5 790.3,574.5 800.1,574.5 800.1,574.4 809.9,574.4 809.9,574.4 819.7,574.4 819.7,574.3 829.5,574.3 829.5,574.3 839.3,574.3 839.3,574.2 849.1,574.2 849.1,574.2 858.9,574.2 858.9,574.1 868.6,574.1 868.6,574.0 878.4,574.0 878.4,574.0 888.2,574.0 888.2,573.9 898.0,573.9 898.0,573.9 898.0,611.0 438.0,611.0" fill="#5794f2" fill-opacity="0.10"/><polyline points="438.0,576.5 447.8,576.5 447.8,576.5 457.6,576.5 457.6,576.4 467.4,576.4 467.4,576.4 477.1,576.4 477.1,576.3 486.9,576.3 486.9,576.2 496.7,576.2 496.7,576.2 506.5,576.2 506.5,576.1 516.3,576.1 516.3,576.1 526.1,576.1 526.1,576.0 535.9,576.0 535.9,576.0 545.7,576.0 545.7,575.9 555.4,575.9 555.4,575.9 565.2,575.9 565.2,575.8 575.0,575.8 575.0,575.7 584.8,575.7 584.8,575.7 594.6,575.7 594.6,575.6 604.4,575.6 604.4,575.6 614.2,575.6 614.2,575.5 624.0,575.5 624.0,575.5 633.7,575.5 633.7,575.4 643.5,575.4 643.5,575.3 653.3,575.3 653.3,575.3 663.1,575.3 663.1,575.2 672.9,575.2 672.9,575.2 682.7,575.2 682.7,575.1 692.5,575.1 692.5,575.1 702.3,575.1 702.3,575.0 712.0,575.0 712.0,574.9 721.8,574.9 721.8,574.9 731.6,574.9 731.6,574.8 741.4,574.8 741.4,574.8 751.2,574.8 751.2,574.7 761.0,574.7 761.0,574.7 770.8,574.7 770.8,574.6 780.6,574.6 780.6,574.5 790.3,574.5 790.3,574.5 800.1,574.5 800.1,574.4 809.9,574.4 809.9,574.4 819.7,574.4 819.7,574.3 829.5,574.3 829.5,574.3 839.3,574.3 839.3,574.2 849.1,574.2 849.1,574.2 858.9,574.2 858.9,574.1 868.6,574.1 868.6,574.0 878.4,574.0 878.4,574.0 888.2,574.0 888.2,573.9 898.0,573.9 898.0,573.9" fill="none" stroke="#5794f2" stroke-width="1.8"/><rect x="408.0" y="623.0" width="12.0" height="3.0" rx="1" fill="#5794f2"/><text x="425.0" y="627.0" font-size="9" fill="#8e9099" text-anchor="start" font-weight="400">s3-production</text><text x="900.0" y="627.0" font-size="9" fill="#d8d9da" text-anchor="end" font-weight="600">47 TiB</text><polygon points="438.0,586.7 447.8,586.7 447.8,586.7 457.6,586.7 457.6,586.7 467.4,586.7 467.4,586.6 477.1,586.6 477.1,586.6 486.9,586.6 486.9,586.6 496.7,586.6 496.7,586.6 506.5,586.6 506.5,586.6 516.3,586.6 516.3,586.5 526.1,586.5 526.1,586.5 535.9,586.5 535.9,586.5 545.7,586.5 545.7,586.5 555.4,586.5 555.4,586.4 565.2,586.4 565.2,586.4 575.0,586.4 575.0,586.4 584.8,586.4 584.8,586.4 594.6,586.4 594.6,586.3 604.4,586.3 604.4,586.3 614.2,586.3 614.2,586.3 624.0,586.3 624.0,586.3 633.7,586.3 633.7,586.2 643.5,586.2 643.5,586.2 653.3,586.2 653.3,586.2 663.1,586.2 663.1,586.2 672.9,586.2 672.9,586.2 682.7,586.2 682.7,586.1 692.5,586.1 692.5,586.1 702.3,586.1 702.3,586.1 712.0,586.1 712.0,586.1 721.8,586.1 721.8,586.0 731.6,586.0 731.6,586.0 741.4,586.0 741.4,586.0 751.2,586.0 751.2,586.0 761.0,586.0 761.0,585.9 770.8,585.9 770.8,585.9 780.6,585.9 780.6,585.9 790.3,585.9 790.3,585.9 800.1,585.9 800.1,585.9 809.9,585.9 809.9,585.8 819.7,585.8 819.7,585.8 829.5,585.8 829.5,585.8 839.3,585.8 839.3,585.8 849.1,585.8 849.1,585.7 858.9,585.7 858.9,585.7 868.6,585.7 868.6,585.7 878.4,585.7 878.4,585.7 888.2,585.7 888.2,585.6 898.0,585.6 898.0,585.6 898.0,611.0 438.0,611.0" fill="#56a64b" fill-opacity="0.10"/><polyline points="438.0,586.7 447.8,586.7 447.8,586.7 457.6,586.7 457.6,586.7 467.4,586.7 467.4,586.6 477.1,586.6 477.1,586.6 486.9,586.6 486.9,586.6 496.7,586.6 496.7,586.6 506.5,586.6 506.5,586.6 516.3,586.6 516.3,586.5 526.1,586.5 526.1,586.5 535.9,586.5 535.9,586.5 545.7,586.5 545.7,586.5 555.4,586.5 555.4,586.4 565.2,586.4 565.2,586.4 575.0,586.4 575.0,586.4 584.8,586.4 584.8,586.4 594.6,586.4 594.6,586.3 604.4,586.3 604.4,586.3 614.2,586.3 614.2,586.3 624.0,586.3 624.0,586.3 633.7,586.3 633.7,586.2 643.5,586.2 643.5,586.2 653.3,586.2 653.3,586.2 663.1,586.2 663.1,586.2 672.9,586.2 672.9,586.2 682.7,586.2 682.7,586.1 692.5,586.1 692.5,586.1 702.3,586.1 702.3,586.1 712.0,586.1 712.0,586.1 721.8,586.1 721.8,586.0 731.6,586.0 731.6,586.0 741.4,586.0 741.4,586.0 751.2,586.0 751.2,586.0 761.0,586.0 761.0,585.9 770.8,585.9 770.8,585.9 780.6,585.9 780.6,585.9 790.3,585.9 790.3,585.9 800.1,585.9 800.1,585.9 809.9,585.9 809.9,585.8 819.7,585.8 819.7,585.8 829.5,585.8 829.5,585.8 839.3,585.8 839.3,585.8 849.1,585.8 849.1,585.7 858.9,585.7 858.9,585.7 868.6,585.7 868.6,585.7 878.4,585.7 878.4,585.7 888.2,585.7 888.2,585.6 898.0,585.6 898.0,585.6" fill="none" stroke="#56a64b" stroke-width="1.8"/><rect x="408.0" y="636.0" width="12.0" height="3.0" rx="1" fill="#56a64b"/><text x="425.0" y="640.0" font-size="9" fill="#8e9099" text-anchor="start" font-weight="400">s3-archives</text><text x="900.0" y="640.0" font-size="9" fill="#d8d9da" text-anchor="end" font-weight="600">32 TiB</text><polygon points="438.0,609.4 447.8,609.4 447.8,609.4 457.6,609.4 457.6,609.4 467.4,609.4 467.4,609.4 477.1,609.4 477.1,609.4 486.9,609.4 486.9,609.4 496.7,609.4 496.7,609.4 506.5,609.4 506.5,609.4 516.3,609.4 516.3,609.4 526.1,609.4 526.1,609.4 535.9,609.4 535.9,609.4 545.7,609.4 545.7,609.4 555.4,609.4 555.4,609.4 565.2,609.4 565.2,609.4 575.0,609.4 575.0,609.4 584.8,609.4 584.8,609.4 594.6,609.4 594.6,609.4 604.4,609.4 604.4,609.4 614.2,609.4 614.2,609.4 624.0,609.4 624.0,609.4 633.7,609.4 633.7,609.4 643.5,609.4 643.5,609.4 653.3,609.4 653.3,609.4 663.1,609.4 663.1,609.4 672.9,609.4 672.9,609.4 682.7,609.4 682.7,609.4 692.5,609.4 692.5,609.4 702.3,609.4 702.3,609.4 712.0,609.4 712.0,609.4 721.8,609.4 721.8,609.4 731.6,609.4 731.6,609.4 741.4,609.4 741.4,609.4 751.2,609.4 751.2,609.4 761.0,609.4 761.0,609.4 770.8,609.4 770.8,609.4 780.6,609.4 780.6,609.4 790.3,609.4 790.3,609.4 800.1,609.4 800.1,609.4 809.9,609.4 809.9,609.4 819.7,609.4 819.7,609.4 829.5,609.4 829.5,609.4 839.3,609.4 839.3,609.4 849.1,609.4 849.1,609.4 858.9,609.4 858.9,609.4 868.6,609.4 868.6,609.4 878.4,609.4 878.4,609.4 888.2,609.4 888.2,609.4 898.0,609.4 898.0,609.4 898.0,611.0 438.0,611.0" fill="#ff9830" fill-opacity="0.10"/><polyline points="438.0,609.4 447.8,609.4 447.8,609.4 457.6,609.4 457.6,609.4 467.4,609.4 467.4,609.4 477.1,609.4 477.1,609.4 486.9,609.4 486.9,609.4 496.7,609.4 496.7,609.4 506.5,609.4 506.5,609.4 516.3,609.4 516.3,609.4 526.1,609.4 526.1,609.4 535.9,609.4 535.9,609.4 545.7,609.4 545.7,609.4 555.4,609.4 555.4,609.4 565.2,609.4 565.2,609.4 575.0,609.4 575.0,609.4 584.8,609.4 584.8,609.4 594.6,609.4 594.6,609.4 604.4,609.4 604.4,609.4 614.2,609.4 614.2,609.4 624.0,609.4 624.0,609.4 633.7,609.4 633.7,609.4 643.5,609.4 643.5,609.4 653.3,609.4 653.3,609.4 663.1,609.4 663.1,609.4 672.9,609.4 672.9,609.4 682.7,609.4 682.7,609.4 692.5,609.4 692.5,609.4 702.3,609.4 702.3,609.4 712.0,609.4 712.0,609.4 721.8,609.4 721.8,609.4 731.6,609.4 731.6,609.4 741.4,609.4 741.4,609.4 751.2,609.4 751.2,609.4 761.0,609.4 761.0,609.4 770.8,609.4 770.8,609.4 780.6,609.4 780.6,609.4 790.3,609.4 790.3,609.4 800.1,609.4 800.1,609.4 809.9,609.4 809.9,609.4 819.7,609.4 819.7,609.4 829.5,609.4 829.5,609.4 839.3,609.4 839.3,609.4 849.1,609.4 849.1,609.4 858.9,609.4 858.9,609.4 868.6,609.4 868.6,609.4 878.4,609.4 878.4,609.4 888.2,609.4 888.2,609.4 898.0,609.4 898.0,609.4" fill="none" stroke="#ff9830" stroke-width="1.8"/><rect x="408.0" y="649.0" width="12.0" height="3.0" rx="1" fill="#ff9830"/><text x="425.0" y="653.0" font-size="9" fill="#8e9099" text-anchor="start" font-weight="400">s3-test</text><text x="900.0" y="653.0" font-size="9" fill="#d8d9da" text-anchor="end" font-weight="600">2 TiB</text><text x="12.0" y="688.0" font-size="11.5" fill="#d8d9da" text-anchor="start" font-weight="600">⌄ Santé de la collecte</text><rect x="10.0" y="696.0" width="219.0" height="74.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="18.0" y="713.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Protection sets</text><text x="119.5" y="752.0" font-size="24" fill="#d8d9da" text-anchor="middle" font-weight="600">2</text><rect x="237.0" y="696.0" width="219.0" height="74.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="245.0" y="713.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Entités suivies</text><text x="346.5" y="752.0" font-size="24" fill="#d8d9da" text-anchor="middle" font-weight="600">7 419</text><rect x="464.0" y="696.0" width="219.0" height="74.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="472.0" y="713.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Statistiques R-Cloud illisibles</text><rect x="465.0" y="722.0" width="217.0" height="47.0" rx="2" fill="#56a64b"/><text x="573.5" y="754.5" font-size="24" fill="#ffffff" text-anchor="middle" font-weight="600">0</text><rect x="691.0" y="696.0" width="219.0" height="74.0" rx="3" fill="#181b1f" stroke="#2c3038"/><text x="699.0" y="713.0" font-size="10.5" fill="#d8d9da" text-anchor="start" font-weight="600">Durée de la collecte</text><line x1="731.0" y1="724.0" x2="898.0" y2="724.0" stroke="#24272d"/><text x="725.0" y="727.5" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">30 s</text><line x1="731.0" y1="733.3" x2="898.0" y2="733.3" stroke="#24272d"/><text x="725.0" y="736.8" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">20 s</text><line x1="731.0" y1="742.7" x2="898.0" y2="742.7" stroke="#24272d"/><text x="725.0" y="746.2" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">10 s</text><line x1="731.0" y1="752.0" x2="898.0" y2="752.0" stroke="#24272d"/><text x="725.0" y="755.5" font-size="9" fill="#8e9099" text-anchor="end" font-weight="400">0 s</text><polyline points="731.0,734.3 734.6,733.5 738.1,732.8 741.7,732.5 745.2,732.4 748.8,732.7 752.3,733.3 755.9,734.1 759.4,734.9 763.0,735.6 766.5,736.0 770.1,736.1 773.6,735.9 777.2,735.4 780.7,734.6 784.3,733.8 787.9,733.1 791.4,732.6 795.0,732.4 798.5,732.6 802.1,733.0 805.6,733.7 809.2,734.5 812.7,735.3 816.3,735.8 819.8,736.1 823.4,736.0 826.9,735.6 830.5,735.0 834.0,734.2 837.6,733.4 841.1,732.8 844.7,732.4 848.3,732.4 851.8,732.8 855.4,733.4 858.9,734.2 862.5,735.0 866.0,735.6 869.6,736.0 873.1,736.1 876.7,735.9 880.2,735.3 883.8,734.6 887.3,733.7 890.9,733.0 894.4,732.6 898.0,732.4" fill="none" stroke="#5794f2" stroke-width="1.8"/></svg>
+<figcaption>Aperçu du tableau de bord, avec des valeurs et des noms fictifs. Chaque section se replie d'un clic sur son titre. Deux panneaux de la section Conformité ne figurent pas sur cet aperçu.</figcaption>
+</figure>
+<div class="tablewrap"><table>
+  <tr><th>Zone</th><th>Contenu</th></tr>
+  <tr><td>Vue d'ensemble</td><td>Six indicateurs : état de la collecte, taux de conformité, nombre d'entités non conformes, sauvegardes en échec aujourd'hui, remplissage de la cible la plus pleine, ancienneté de la dernière collecte. Vert = tout va bien.</td></tr>
+  <tr><td>Conformité</td><td>Le taux de conformité de chaque service, la répartition des entités non conformes, leur évolution, puis leur liste avec le service, la politique et le protection set. Vous pouvez filtrer chaque colonne du tableau. Plus bas, le taux par protection set et les entités hors périmètre.</td></tr>
+  <tr><td>Activité du jour</td><td>Les sauvegardes et les tâches du jour, par résultat, puis leur évolution.</td></tr>
+  <tr><td>Cibles de sauvegarde</td><td>Le remplissage de chaque cible et l'espace utilisé dans le temps.</td></tr>
+  <tr><td>Santé de la collecte</td><td>Le nombre de protection sets et d'entités suivies, et la durée de la collecte.</td></tr>
+</table></div>
+<div class="note">
+  <strong>Les courbes sont vides au début, c'est normal</strong>
+  <p>Prometheus construit l'historique au fil du temps. Les indicateurs du haut s'affichent tout de suite ; les courbes se remplissent dans les heures qui suivent. Pour un premier coup d'œil, réglez la période en haut à droite sur <strong>Last 1 hour</strong>.</p>
+</div>
+<div class="note">
+  <strong>La période affichée</strong>
+  <p>Le tableau de bord montre les dernières 24 heures. Vous pouvez changer cette période en haut à droite de Grafana.</p>
+</div>
+<div class="note">
+  <strong>Les courbes « du jour » sont en dents de scie</strong>
+  <p>Les sauvegardes et les tâches du jour sont des compteurs fournis par R-Cloud : ils montent au fil de la journée et repartent de zéro le lendemain.</p>
+</div>
+
+<h2 id="metriques">6. Comprendre les métriques</h2>
+<div class="tablewrap"><table>
+  <tr><th>Métrique</th><th>Signification</th></tr>
+  <tr><td><code>hycu_rcloud_up</code></td><td>1 si la dernière collecte chez R-Cloud a réussi, 0 sinon</td></tr>
+  <tr><td><code>hycu_rcloud_auth_up</code></td><td>1 si la clé API a été acceptée. 0 : clé refusée ou expirée, ou service d'authentification injoignable</td></tr>
+  <tr><td><code>hycu_rcloud_last_success_timestamp_seconds</code></td><td>Date de la dernière collecte réussie</td></tr>
+  <tr><td><code>hycu_rcloud_collect_duration_seconds</code></td><td>Durée de la dernière collecte</td></tr>
+  <tr><td><code>hycu_rcloud_protection_sets</code></td><td>Nombre de protection sets du compte</td></tr>
+  <tr><td><code>hycu_rcloud_entities</code></td><td>Nombre d'entités du périmètre de conformité, par protection set, type, service et état de conformité</td></tr>
+  <tr><td><code>hycu_rcloud_entity_non_compliant</code></td><td>Une ligne par entité non conforme, avec son nom et sa politique (200 au plus)</td></tr>
+  <tr><td><code>hycu_rcloud_entities_non_compliant_unnamed</code></td><td>Entités non conformes au-delà des 200 nommées</td></tr>
+  <tr><td><code>hycu_rcloud_entities_out_of_scope</code></td><td>Entités non comptées dans la conformité, avec la raison</td></tr>
+  <tr><td><code>hycu_rcloud_backups_today</code></td><td>Sauvegardes du jour, par résultat</td></tr>
+  <tr><td><code>hycu_rcloud_tasks_today</code></td><td>Tâches du jour, par résultat</td></tr>
+  <tr><td><code>hycu_rcloud_events_today</code></td><td>Événements du jour, par niveau</td></tr>
+  <tr><td><code>hycu_rcloud_target_used_bytes</code>, <code>hycu_rcloud_target_free_bytes</code></td><td>Espace utilisé et libre de chaque cible de sauvegarde, en octets</td></tr>
+  <tr><td><code>hycu_rcloud_target_accessible</code></td><td>1 si R-Cloud accède à la cible de sauvegarde, 0 sinon</td></tr>
+  <tr><td><code>hycu_rcloud_dashboard_errors</code></td><td>Nombre de statistiques R-Cloud illisibles à la dernière collecte (0 en temps normal)</td></tr>
+</table></div>
+
+<h3>Les types d'entités</h3>
+<p><code>vm</code> (machines virtuelles et instances), <code>bucket</code> (stockage objet), <code>saas</code> (applications SaaS). Pour le SaaS, l'étiquette <code>service</code> précise l'application, telle que R-Cloud la nomme, par exemple <code>Microsoft M365 Teams</code>.</p>
+
+<h3>Les états de conformité</h3>
+<p>Une entité est <em>conforme</em> quand ses sauvegardes respectent l'objectif fixé par sa politique.</p>
+<div class="tablewrap"><table>
+  <tr><th>État</th><th>Couleur dans R-Cloud</th><th>À faire</th></tr>
+  <tr><td><code>compliant</code></td><td>Vert</td><td>Rien, l'objectif de sauvegarde est tenu</td></tr>
+  <tr><td><code>warning</code></td><td>Jaune</td><td>À surveiller</td></tr>
+  <tr><td><code>non_compliant</code></td><td>Rouge</td><td>À examiner dans la console R-Cloud : l'objectif n'est pas tenu</td></tr>
+  <tr><td><code>not_evaluated</code></td><td>Gris</td><td>Pas encore évaluée, par exemple une entité qui vient d'être protégée</td></tr>
+</table></div>
+
+<h3>Les entités hors périmètre</h3>
+<p>Comme dans la console R-Cloud, le taux de conformité ne porte que sur les entités protégées ou auxquelles une politique est affectée. Les autres sont comptées à part :</p>
+<div class="tablewrap"><table>
+  <tr><th>Raison</th><th>Signification</th></tr>
+  <tr><td><code>excluded</code></td><td>La politique <em>exclude</em> lui est affectée : elle est volontairement non sauvegardée</td></tr>
+  <tr><td><code>deleted</code></td><td>La source a été supprimée, ses sauvegardes sont conservées</td></tr>
+  <tr><td><code>no_policy</code></td><td>Elle a été découverte par R-Cloud mais aucune politique ne lui est affectée</td></tr>
+</table></div>
+
+<h2 id="depannage">7. Dépannage</h2>
+<p>Le premier réflexe est toujours de lire le journal de l'exporter :</p>
+<pre><code>sudo journalctl -u hycu-rcloud-exporter -n 50</code></pre>
+<div class="tablewrap"><table>
+  <tr><th>Ce que vous voyez</th><th>Cause probable</th><th>Solution</th></tr>
+  <tr><td>Le service ne démarre pas, le journal dit <code>Variables manquantes</code></td><td>Le fichier <code>/etc/hycu-rcloud-exporter.env</code> est incomplet ou mal formé</td><td>Vérifiez les deux lignes <code>RCLOUD_…</code> : pas d'espace autour du <code>=</code>, pas de guillemets, pas de <code>#</code> devant</td></tr>
+  <tr><td><code>curl</code> répond <code>First collection still running</code></td><td>La première collecte n'est pas terminée</td><td>Patientez quelques minutes, puis réessayez</td></tr>
+  <tr><td><code>hycu_rcloud_auth_up 0</code> et le journal indique <code>HTTP 401</code> ou <code>400</code></td><td>Clé API erronée, expirée ou révoquée</td><td>Corrigez la clé dans le fichier <code>.env</code>, puis <code>sudo systemctl restart hycu-rcloud-exporter</code></td></tr>
+  <tr><td><code>hycu_rcloud_auth_up 0</code> et le journal indique une erreur réseau</td><td>Le serveur n'arrive pas à joindre R-Cloud</td><td>Vérifiez l'accès sortant : <code>curl -I https://authentication.r-cloud.hycu.com</code>. Voyez le pare-feu ou le proxy</td></tr>
+  <tr><td><code>hycu_rcloud_auth_up 1</code> mais <code>hycu_rcloud_up 0</code>, avec <code>HTTP 403</code> ou <code>404</code></td><td>Identifiant de compte erroné, ou clé sans droit de lecture sur ce compte</td><td>Vérifiez <code>RCLOUD_ACCOUNT_ID</code> et les droits de la clé</td></tr>
+  <tr><td>Le journal indique <code>RCLOUD_ACCOUNT_ID invalide</code></td><td>L'identifiant contient un espace ou un caractère inattendu</td><td>Recopiez-le tel qu'affiché dans le portail R-Cloud</td></tr>
+  <tr><td>Le journal indique <code>Tableau de bord … ignoré</code></td><td>Une statistique R-Cloud était indisponible à ce moment-là</td><td>Rien à faire si c'est ponctuel : le reste des données est collecté</td></tr>
+  <tr><td>Le journal indique <code>Address already in use</code></td><td>Le port 9878 est déjà pris par un autre programme</td><td>Ajoutez <code>EXPORTER_PORT=9879</code> dans le fichier <code>.env</code>, et mettez le même port dans Prometheus</td></tr>
+  <tr><td><code>promtool: command not found</code></td><td><code>promtool</code> n'est pas dans le chemin par défaut</td><td>Utilisez son chemin complet, voir le point 3.1</td></tr>
+  <tr><td><code>systemctl reload prometheus</code> répond <em>not applicable</em></td><td>Le service Prometheus ne définit pas de rechargement</td><td>Utilisez <code>sudo kill -HUP $(pgrep -x prometheus)</code></td></tr>
+  <tr><td>Dans Prometheus, la cible est <strong>DOWN</strong> avec l'erreur <code>out of bounds</code></td><td>L'horloge du serveur a été corrigée : les anciennes mesures sont datées dans le futur</td><td>Attendez que l'heure réelle rattrape l'écart ; la collecte reprend seule</td></tr>
+  <tr><td>Dans Prometheus, « Last Scrape » est négatif, ou Grafana affiche <code>No data</code> partout</td><td>L'horloge du serveur n'est pas à l'heure</td><td>Comparez <code>date -u</code> à l'heure réelle et synchronisez le serveur (NTP)</td></tr>
+  <tr><td>Dans Prometheus, la cible est <strong>DOWN</strong> (autre erreur)</td><td>Prometheus n'atteint pas l'exporter</td><td>Depuis le serveur Prometheus : <code>curl http://serveur-exporter:9878/metrics</code>. Vérifiez le nom du serveur et le pare-feu</td></tr>
+  <tr><td>Prometheus ne redémarre plus après modification</td><td>Erreur d'indentation dans <code>prometheus.yml</code></td><td><code>promtool check config …</code> indique la ligne fautive. Au besoin, restaurez la copie <code>.bak</code></td></tr>
+  <tr><td>« Dernière collecte réussie » ne cesse d'augmenter</td><td>L'exporter ne collecte plus</td><td>Lisez son journal, puis <code>sudo systemctl restart hycu-rcloud-exporter</code></td></tr>
+</table></div>
+<div class="note">
+  <strong>Après toute modification du fichier <code>.env</code></strong>
+  <p>Relancez le service pour qu'elle soit prise en compte : <code>sudo systemctl restart hycu-rcloud-exporter</code></p>
+</div>
+<div class="note">
+  <strong>La fréquence de rafraîchissement</strong>
+  <p>L'exporter interroge R-Cloud toutes les 10 minutes, Prometheus lit l'exporter chaque minute, et Grafana recharge le tableau de bord toutes les 5 minutes. Pour changer la première valeur, ajoutez par exemple <code>RCLOUD_INTERVAL=900</code> (15 minutes) dans le fichier <code>.env</code>. Cliquer sur <strong>Refresh</strong> dans Grafana ne déclenche pas de nouvelle collecte chez R-Cloud.</p>
+</div>
+
+<footer>
+  Exporter Prometheus pour HYCU R-Cloud · Python 3.8+, sans dépendance · Fonctionne en lecture seule sur l'API R-Cloud.
+</footer>
+
+</div>
+</body>
+</html>

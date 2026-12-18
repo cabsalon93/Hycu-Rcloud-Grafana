@@ -1,0 +1,19 @@
+[Unit]
+Description=Exporter Prometheus pour HYCU R-Cloud
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hycu-exporter
+Group=hycu-exporter
+EnvironmentFile=/etc/hycu-rcloud-exporter.env
+ExecStart=/usr/bin/python3 /opt/hycu-rcloud-exporter/hycu_rcloud_exporter.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

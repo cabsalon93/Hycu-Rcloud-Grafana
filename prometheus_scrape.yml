@@ -1,0 +1,8 @@
+# A ajouter dans le fichier prometheus.yml, SOUS la ligne "scrape_configs:" deja presente.
+# Attention a l'indentation : 2 espaces devant "- job_name", jamais de tabulation.
+# Remplacer localhost par le nom du serveur de l'exporter s'il n'est pas sur le serveur Prometheus.
+
+  - job_name: hycu_rcloud
+    scrape_interval: 1m
+    static_configs:
+      - targets: ["localhost:9878"]

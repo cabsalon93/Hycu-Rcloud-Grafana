@@ -1,0 +1,77 @@
+# Regles d'alerte Prometheus pour HYCU R-Cloud.
+# A copier dans le dossier de regles de Prometheus et a declarer dans prometheus.yml (rule_files).
+groups:
+  - name: hycu_rcloud
+    rules:
+      - alert: HycuRcloudExporterDown
+        expr: absent(hycu_rcloud_up{job="hycu_rcloud"})
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "L'exporter HYCU R-Cloud ne repond plus"
+          description: "Prometheus ne recoit plus aucune metrique de l'exporter. Verifier le service hycu-rcloud-exporter."
+
+      - alert: HycuRcloudAuthFailed
+        expr: hycu_rcloud_auth_up == 0
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HYCU R-Cloud : cle API refusee ou authentification injoignable"
+          description: "L'exporter n'obtient plus de jeton. Verifier la cle API dans /etc/hycu-rcloud-exporter.env et l'acces a authentication.r-cloud.hycu.com."
+
+      - alert: HycuRcloudCollectFailed
+        expr: hycu_rcloud_up == 0 and hycu_rcloud_auth_up == 1
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HYCU R-Cloud : la cle est acceptee mais la collecte echoue"
+          description: "Voir le journal de l'exporter : journalctl -u hycu-rcloud-exporter -n 50"
+
+      - alert: HycuRcloudEntityNonCompliant
+        expr: hycu_rcloud_entity_non_compliant == 1
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "R-Cloud : {{ $labels.name }} n'est pas conforme"
+          description: "{{ $labels.type }} du protection set {{ $labels.protection_set }}, politique {{ $labels.policy }} : l'objectif de sauvegarde n'est pas tenu."
+
+      - alert: HycuRcloudComplianceLow
+        expr: >
+          sum by (protection_set) (hycu_rcloud_entities{compliance="compliant"})
+          / sum by (protection_set) (hycu_rcloud_entities{compliance!="not_evaluated"}) < 0.9
+        for: 2h
+        labels:
+          severity: critical
+        annotations:
+          summary: "R-Cloud : conformite de {{ $labels.protection_set }} sous 90 %"
+          description: "Taux de conformite actuel : {{ $value | humanizePercentage }}."
+
+      - alert: HycuRcloudBackupsFailedToday
+        expr: hycu_rcloud_backups_today{result="failed"} > 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "R-Cloud : {{ $value }} sauvegarde(s) en echec aujourd'hui"
+
+      - alert: HycuRcloudTargetAlmostFull
+        expr: >
+          hycu_rcloud_target_free_bytes
+          / (hycu_rcloud_target_free_bytes + hycu_rcloud_target_used_bytes) < 0.10
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "R-Cloud : la cible {{ $labels.target }} a moins de 10 % d'espace libre"
+
+      - alert: HycuRcloudTargetInaccessible
+        expr: hycu_rcloud_target_accessible == 0
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "R-Cloud n'accede plus a la cible de sauvegarde {{ $labels.target }}"
