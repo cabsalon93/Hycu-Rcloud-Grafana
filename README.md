@@ -94,7 +94,7 @@ Le port par défaut (9878) diffère de celui de l'exporter HYCU for Microsoft 36
 | `hycu_rcloud_entities` | `protection_set`, `type`, `service`, `compliance` | Entités du périmètre de conformité |
 | `hycu_rcloud_entity_non_compliant` | `protection_set`, `type`, `service`, `name`, `policy` | Une ligne par entité non conforme (200 au plus) |
 | `hycu_rcloud_entities_non_compliant_unnamed` | | Entités non conformes au-delà des 200 nommées |
-| `hycu_rcloud_entities_protection` | `protection_set`, `type`, `service`, `protection` | Entités de chaque source, protégées ou non |
+| `hycu_rcloud_entities_protection` | `protection_set`, `type`, `service`, `protection` | Entités de chaque source : protégées, exclues ou non protégées |
 | `hycu_rcloud_entities_out_of_scope` | `protection_set`, `type`, `reason` | Entités non comptées dans la conformité |
 | `hycu_rcloud_backups_today` | `result` | Sauvegardes du jour |
 | `hycu_rcloud_tasks_7d` | `result` | Tâches des 7 derniers jours |
@@ -109,9 +109,10 @@ Le port par défaut (9878) diffère de celui de l'exporter HYCU for Microsoft 36
   que R-Cloud la nomme (par exemple `Microsoft M365 Teams`) ; sinon il reprend le type.
 - `compliance` : `compliant` (vert), `warning` (jaune), `non_compliant` (rouge),
   `not_evaluated` (gris ou non renseigné).
-- `protection` : `protected` ou `unprotected`. Le décompte est celui de l'écran
-  *Sources* de R-Cloud : toutes les entités d'une source sauf les sources
-  supprimées. La somme des deux états est le total de la source.
+- `protection` : `protected`, `excluded` (politique *exclude*, donc volontairement
+  non sauvegardée) ou `unprotected`. Le total est celui de l'écran *Sources* de
+  R-Cloud : toutes les entités d'une source sauf les sources supprimées. La somme
+  des trois états est le total de la source.
 - `reason` : `excluded` (politique *exclude*), `deleted` (source supprimée,
   sauvegardes conservées), `no_policy` (découverte, sans politique).
 - `result` : `success`, `warning`, `failed`.
@@ -147,7 +148,7 @@ organisé en six sections repliables :
 | Section | Contenu |
 |---|---|
 | Vue d'ensemble | Sept indicateurs : collecte, taux de conformité, entités non conformes, entités non protégées, sauvegardes en échec du jour, cible la plus remplie, ancienneté de la dernière collecte |
-| Protection par source | Pour chaque source : nombre total d'entités, protégées et non protégées |
+| Protection par source | Pour chaque source : nombre total d'entités, protégées, exclues et non protégées |
 | Conformité | Taux par service, répartition et évolution des entités non conformes, liste filtrable de ces entités, taux par protection set, entités hors périmètre |
 | Activité | Sauvegardes du jour, tâches des 7 derniers jours et tâches en cours |
 | Cibles de sauvegarde | Remplissage de chaque cible et espace utilisé dans le temps |

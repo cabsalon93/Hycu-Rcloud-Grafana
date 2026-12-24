@@ -7,7 +7,7 @@
     "backup"
   ],
   "schemaVersion": 39,
-  "version": 7,
+  "version": 8,
   "editable": true,
   "refresh": "5m",
   "time": {
@@ -304,7 +304,7 @@
         "graphMode": "none",
         "justifyMode": "center"
       },
-      "description": "Entités que R-Cloud ne marque pas comme protégées, toutes sources confondues (hors sources supprimées)."
+      "description": "Entités ni protégées ni exclues, toutes sources confondues (hors sources supprimées)."
     },
     {
       "id": 6,
@@ -516,7 +516,7 @@
     {
       "id": 10,
       "type": "barchart",
-      "title": "Entités par source : total, protégées, non protégées",
+      "title": "Entités par source : total, protégées, exclues, non protégées",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -525,7 +525,7 @@
         "x": 0,
         "y": 6,
         "w": 24,
-        "h": 9
+        "h": 10
       },
       "targets": [
         {
@@ -554,6 +554,18 @@
         },
         {
           "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (service) (hycu_rcloud_entities_protection{protection=\"excluded\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "D",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -604,6 +616,21 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Exclues"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Non protégées"
             },
             "properties": [
@@ -639,7 +666,7 @@
           "sort": "none"
         }
       },
-      "description": "Même décompte que l'écran Sources de R-Cloud : toutes les entités de la source, hors sources supprimées.",
+      "description": "Même total que l'écran Sources de R-Cloud (hors sources supprimées). Exclues : politique exclude, donc volontairement non sauvegardées.",
       "transformations": [
         {
           "id": "joinByField",
@@ -656,7 +683,8 @@
                 "service",
                 "Value #A",
                 "Value #B",
-                "Value #C"
+                "Value #C",
+                "Value #D"
               ]
             }
           }
@@ -668,7 +696,8 @@
               "service": "Source",
               "Value #A": "Total",
               "Value #B": "Protégées",
-              "Value #C": "Non protégées"
+              "Value #C": "Exclues",
+              "Value #D": "Non protégées"
             }
           }
         }
@@ -682,7 +711,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 16,
         "w": 24,
         "h": 1
       }
@@ -697,7 +726,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 17,
         "w": 9,
         "h": 8
       },
@@ -792,7 +821,7 @@
       },
       "gridPos": {
         "x": 9,
-        "y": 16,
+        "y": 17,
         "w": 7,
         "h": 8
       },
@@ -862,7 +891,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 16,
+        "y": 17,
         "w": 8,
         "h": 8
       },
@@ -929,7 +958,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 25,
         "w": 24,
         "h": 8
       },
@@ -1011,7 +1040,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 33,
         "w": 14,
         "h": 7
       },
@@ -1072,7 +1101,7 @@
       },
       "gridPos": {
         "x": 14,
-        "y": 32,
+        "y": 33,
         "w": 10,
         "h": 7
       },
@@ -1186,7 +1215,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 40,
         "w": 24,
         "h": 1
       }
@@ -1201,7 +1230,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 41,
         "w": 12,
         "h": 5
       },
@@ -1306,7 +1335,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 40,
+        "y": 41,
         "w": 12,
         "h": 5
       },
@@ -1411,7 +1440,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 46,
         "w": 12,
         "h": 7
       },
@@ -1527,7 +1556,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 45,
+        "y": 46,
         "w": 12,
         "h": 7
       },
@@ -1604,7 +1633,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 53,
         "w": 24,
         "h": 1
       }
@@ -1619,7 +1648,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 54,
         "w": 10,
         "h": 7
       },
@@ -1713,7 +1742,7 @@
       },
       "gridPos": {
         "x": 10,
-        "y": 53,
+        "y": 54,
         "w": 14,
         "h": 7
       },
@@ -1769,7 +1798,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 60,
+        "y": 61,
         "w": 24,
         "h": 1
       }
@@ -1784,7 +1813,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 62,
         "w": 4,
         "h": 5
       },
@@ -1833,7 +1862,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 61,
+        "y": 62,
         "w": 4,
         "h": 5
       },
@@ -1883,7 +1912,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 61,
+        "y": 62,
         "w": 4,
         "h": 5
       },
@@ -1945,7 +1974,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 61,
+        "y": 62,
         "w": 12,
         "h": 5
       },

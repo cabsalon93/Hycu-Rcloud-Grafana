@@ -240,12 +240,18 @@ def collect(get) -> list:
                 saas = e.get("saas") if isinstance(e.get("saas"), dict) else {}
                 service = first(saas, "sourceDisplayType", "type")
                 key = (ps_name, kind, service or kind)
-                # Même décompte que l'écran « Sources » de R-Cloud : toutes les entités de la source sauf
-                # les sources supprimées ; est protégé ce que R-Cloud marque PROTECTED, le reste ne l'est pas.
+                # Même total que l'écran « Sources » de R-Cloud : toutes les entités de la source sauf les
+                # sources supprimées. Les entités volontairement exclues (politique « exclude ») sont comptées
+                # à part : les ranger avec les non protégées les ferait passer pour un défaut de protection.
                 status = first(e, "protection", "protectionStatus").upper()
                 if status != "PROTECTED_DELETED":
-                    counts = protection.setdefault(key, {"protected": 0, "unprotected": 0})
-                    counts["protected" if status in ("PROTECTED", "PARTIALLY_PROTECTED") else "unprotected"] += 1
+                    counts = protection.setdefault(key, {"protected": 0, "excluded": 0, "unprotected": 0})
+                    if status in ("PROTECTED", "PARTIALLY_PROTECTED"):
+                        counts["protected"] += 1
+                    elif status == "EXCLUDED" or first(e, "policyName").lower() == "exclude":
+                        counts["excluded"] += 1
+                    else:
+                        counts["unprotected"] += 1
                 state = classify(e)
                 if state in COMPLIANCES:
                     in_scope.setdefault(key, dict.fromkeys(COMPLIANCES, 0))[state] += 1
@@ -267,7 +273,8 @@ def collect(get) -> list:
          [({"protection_set": p, "type": t, "service": s, "compliance": c}, n)
           for (p, t, s), counts in in_scope.items() for c, n in counts.items()]),
         ("hycu_rcloud_entities_protection", "gauge",
-         "Entités de chaque source, protégées ou non (hors sources supprimées). Leur somme est le total de la source.",
+         "Entités de chaque source : protégées, exclues ou non protégées (hors sources supprimées). "
+         "Leur somme est le total de la source.",
          [({"protection_set": p, "type": t, "service": s, "protection": state}, n)
           for (p, t, s), counts in protection.items() for state, n in counts.items()]),
         ("hycu_rcloud_entities_out_of_scope", "gauge",
