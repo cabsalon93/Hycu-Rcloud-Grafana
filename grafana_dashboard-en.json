@@ -8,7 +8,7 @@
     "english"
   ],
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "editable": true,
   "refresh": "5m",
   "time": {
@@ -627,6 +627,9 @@
         "groupWidth": 0.75,
         "barWidth": 0.92,
         "xTickLabelMaxLength": 40,
+        "text": {
+          "valueSize": 11
+        },
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
@@ -736,7 +739,7 @@
             "mode": "thresholds"
           },
           "min": 0,
-          "max": 1,
+          "max": 1.15,
           "decimals": 1,
           "custom": {
             "fillOpacity": 90,
@@ -755,6 +758,9 @@
         "barWidth": 0.6,
         "groupWidth": 0.8,
         "xTickLabelMaxLength": 30,
+        "text": {
+          "valueSize": 14
+        },
         "legend": {
           "showLegend": false
         },
@@ -1655,7 +1661,7 @@
             "mode": "thresholds"
           },
           "min": 0,
-          "max": 1,
+          "max": 1.15,
           "decimals": 0,
           "custom": {
             "fillOpacity": 90,
@@ -1674,6 +1680,9 @@
         "barWidth": 0.6,
         "groupWidth": 0.8,
         "xTickLabelMaxLength": 30,
+        "text": {
+          "valueSize": 14
+        },
         "legend": {
           "showLegend": false
         },
