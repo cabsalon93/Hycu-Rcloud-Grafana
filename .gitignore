@@ -1,0 +1,8 @@
+# Fichiers de configuration réels : ils contiennent la clé API R-Cloud
+*.env
+!*.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/

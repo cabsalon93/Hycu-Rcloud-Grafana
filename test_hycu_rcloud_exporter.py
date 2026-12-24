@@ -70,6 +70,16 @@ class CollectTest(unittest.TestCase):
         self.assertLine(base + '"not_evaluated"} 1')
         self.assertLine(base + '"warning"} 0')
 
+    def test_protection_counts_like_rcloud_sources_screen(self):
+        # 7 VM dont 1 source supprimée (non comptée) : 3 PROTECTED, 3 autres états
+        base = 'hycu_rcloud_entities_protection{protection_set="Production",type="vm",service="vm",protection='
+        self.assertLine(base + '"protected"} 3')
+        self.assertLine(base + '"unprotected"} 3')
+        # l'état UNDEFINED (politique exclude) compte comme non protégé, comme dans R-Cloud
+        base = 'hycu_rcloud_entities_protection{protection_set="Production",type="saas",service="MicrosoftExchange",protection='
+        self.assertLine(base + '"protected"} 0')
+        self.assertLine(base + '"unprotected"} 3')
+
     def test_out_of_scope_reasons(self):
         base = 'hycu_rcloud_entities_out_of_scope{protection_set="Production",type="vm",reason='
         self.assertLine(base + '"excluded"} 1')

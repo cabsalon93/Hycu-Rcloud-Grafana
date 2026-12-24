@@ -225,7 +225,7 @@ def classify(entity: dict) -> str:
 def collect(get) -> list:
     """Interroge l'API et renvoie les familles de métriques : (nom, type, aide, [(labels, valeur)])."""
     psets = list_all(get, "sourceConfiguration/protectionSets")
-    in_scope, out_of_scope, named, non_compliant = {}, {}, [], 0
+    in_scope, out_of_scope, protection, named, non_compliant = {}, {}, {}, [], 0
 
     for ps in psets:
         ps_uuid = first(ps, "uuid")
@@ -240,6 +240,12 @@ def collect(get) -> list:
                 saas = e.get("saas") if isinstance(e.get("saas"), dict) else {}
                 service = first(saas, "sourceDisplayType", "type")
                 key = (ps_name, kind, service or kind)
+                # Même décompte que l'écran « Sources » de R-Cloud : toutes les entités de la source sauf
+                # les sources supprimées ; est protégé ce que R-Cloud marque PROTECTED, le reste ne l'est pas.
+                status = first(e, "protection", "protectionStatus").upper()
+                if status != "PROTECTED_DELETED":
+                    counts = protection.setdefault(key, {"protected": 0, "unprotected": 0})
+                    counts["protected" if status in ("PROTECTED", "PARTIALLY_PROTECTED") else "unprotected"] += 1
                 state = classify(e)
                 if state in COMPLIANCES:
                     in_scope.setdefault(key, dict.fromkeys(COMPLIANCES, 0))[state] += 1
@@ -260,6 +266,10 @@ def collect(get) -> list:
          "Entités du périmètre de conformité (protégées ou avec une politique), par état de conformité.",
          [({"protection_set": p, "type": t, "service": s, "compliance": c}, n)
           for (p, t, s), counts in in_scope.items() for c, n in counts.items()]),
+        ("hycu_rcloud_entities_protection", "gauge",
+         "Entités de chaque source, protégées ou non (hors sources supprimées). Leur somme est le total de la source.",
+         [({"protection_set": p, "type": t, "service": s, "protection": state}, n)
+          for (p, t, s), counts in protection.items() for state, n in counts.items()]),
         ("hycu_rcloud_entities_out_of_scope", "gauge",
          "Entités hors périmètre : politique exclude, source supprimée, ou découverte sans politique.",
          [({"protection_set": p, "type": t, "reason": r}, n)
