@@ -7,7 +7,7 @@
     "backup"
   ],
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "editable": true,
   "refresh": "5m",
   "time": {
@@ -686,7 +686,7 @@
     },
     {
       "id": 12,
-      "type": "bargauge",
+      "type": "barchart",
       "title": "Taux de conformité par service",
       "datasource": {
         "type": "prometheus",
@@ -705,10 +705,11 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (service) (hycu_rcloud_entities{compliance=\"compliant\"}) / sum by (service) (hycu_rcloud_entities{compliance!=\"not_evaluated\"})",
-          "legendFormat": "{{service}}",
+          "expr": "label_replace(sum by (service) (hycu_rcloud_entities{compliance=\"compliant\"}) / sum by (service) (hycu_rcloud_entities{compliance!=\"not_evaluated\"}), \"service\", \"$1\", \"service\", \"^Microsoft M365 (.*)$\")",
+          "legendFormat": "",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -736,32 +737,41 @@
           "min": 0,
           "max": 1,
           "decimals": 1,
+          "custom": {
+            "fillOpacity": 90,
+            "gradientMode": "none",
+            "lineWidth": 0
+          },
           "unit": "percentunit"
         },
         "overrides": []
       },
       "options": {
-        "displayMode": "basic",
+        "xField": "service",
         "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "showValue": "always",
+        "stacking": "none",
+        "barWidth": 0.6,
+        "groupWidth": 0.8,
+        "xTickLabelMaxLength": 30,
+        "legend": {
+          "showLegend": false
         },
-        "showUnfilled": true,
-        "valueMode": "color",
-        "minVizHeight": 18,
-        "namePlacement": "left"
+        "tooltip": {
+          "mode": "single"
+        }
       },
       "description": "Part des entités évaluées dont l'objectif de sauvegarde est tenu.",
       "transformations": [
         {
-          "id": "renameByRegex",
+          "id": "organize",
           "options": {
-            "regex": "^Microsoft M365 (.*)$",
-            "renamePattern": "$1"
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Taux de conformité"
+            }
           }
         }
       ]
@@ -1595,7 +1605,7 @@
     },
     {
       "id": 24,
-      "type": "bargauge",
+      "type": "barchart",
       "title": "Remplissage des cibles",
       "datasource": {
         "type": "prometheus",
@@ -1615,9 +1625,10 @@
             "uid": "${datasource}"
           },
           "expr": "hycu_rcloud_target_used_bytes / (hycu_rcloud_target_used_bytes + hycu_rcloud_target_free_bytes)",
-          "legendFormat": "{{target}}",
+          "legendFormat": "",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -1645,25 +1656,43 @@
           "min": 0,
           "max": 1,
           "decimals": 0,
+          "custom": {
+            "fillOpacity": 90,
+            "gradientMode": "none",
+            "lineWidth": 0
+          },
           "unit": "percentunit"
         },
         "overrides": []
       },
       "options": {
-        "displayMode": "basic",
+        "xField": "target",
         "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "showValue": "always",
+        "stacking": "none",
+        "barWidth": 0.6,
+        "groupWidth": 0.8,
+        "xTickLabelMaxLength": 30,
+        "legend": {
+          "showLegend": false
         },
-        "showUnfilled": true,
-        "valueMode": "color",
-        "minVizHeight": 18,
-        "namePlacement": "left"
-      }
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Remplissage"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 25,
