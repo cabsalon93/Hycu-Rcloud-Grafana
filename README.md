@@ -46,7 +46,8 @@ code source.
 | `hycu-rcloud-exporter.service` | Service systemd |
 | `prometheus_scrape.yml` | Bloc à ajouter dans `prometheus.yml` |
 | `hycu_rcloud_alerts.yml` | Huit règles d'alerte Prometheus |
-| `grafana_dashboard.json` | Tableau de bord Grafana à importer |
+| `grafana_dashboard.json` | Tableau de bord Grafana à importer, en français |
+| `grafana_dashboard-en.json` | Le même tableau de bord, en anglais |
 | `guide_deploiement.html` | Guide de déploiement pour débutant, en français |
 
 ## Configuration
@@ -151,6 +152,10 @@ organisé en six sections repliables :
 | Activité | Sauvegardes du jour, tâches des 7 derniers jours et tâches en cours |
 | Cibles de sauvegarde | Remplissage de chaque cible et espace utilisé dans le temps |
 | Santé de la collecte | Protection sets, entités suivies, durée de la collecte |
+
+`grafana_dashboard-en.json` est le même tableau de bord en anglais (*HYCU R-Cloud
+(EN)*) : mêmes panneaux et mêmes requêtes, seuls les textes changent. Les deux
+peuvent être importés dans le même Grafana.
 
 ## Fréquence de rafraîchissement
 
